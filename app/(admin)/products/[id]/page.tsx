@@ -4,6 +4,8 @@ import { ArrowLeft, Pencil } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { getProduct } from '@/lib/db/products'
+import { getProductGallery } from '@/lib/db/product-gallery'
+import { ProductGallery } from '@/components/admin/product-gallery'
 import { CATEGORY_LABELS, formatNairaCurrency, formatQty } from '@/lib/utils/format'
 
 type Props = {
@@ -16,9 +18,7 @@ export default async function ProductDetailPage({ params }: Props) {
 
   if (!product) notFound()
 
-  const imageUrl = product.image_path
-    ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-images/${product.image_path}`
-    : null
+  const images = await getProductGallery(product.id, product.image_path)
 
   const specs: { label: string; value: string | number | null }[] = [
     { label: 'SKU', value: product.sku_code },
@@ -65,32 +65,9 @@ export default async function ProductDetailPage({ params }: Props) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Product image */}
-        <div className="flex items-center justify-center overflow-hidden rounded-xl border bg-white lg:col-span-1">
-          {imageUrl ? (
-            <img
-              src={imageUrl}
-              alt={product.display_name}
-              className="h-56 w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-56 w-full items-center justify-center text-slate-200">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-16 w-16"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={1}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                />
-              </svg>
-            </div>
-          )}
+        {/* Product photos */}
+        <div className="lg:col-span-1">
+          <ProductGallery images={images} alt={product.display_name} />
         </div>
 
         {/* Specs + stock */}
