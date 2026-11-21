@@ -17,7 +17,7 @@ export default async function LoadingMessagePage() {
         Back to shipments
       </Link>
       <PageHeader
-        title="Paste loading message"
+        title="Paste WhatsApp message"
         subtitle="Paste today's WhatsApp loading message. It gets arranged into loads for you to check — nothing is saved until you confirm."
       />
       <LoadingMessageForm options={options} />

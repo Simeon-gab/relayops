@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
-import { ClipboardPaste } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { createClient } from '@/lib/supabase/server'
+import { getStaffUser } from '@/lib/auth/roles'
+import { OrderEntryButtons } from '@/components/admin/order-entry-buttons'
 import { getShipments, getShipmentStatusCounts } from '@/lib/db/shipments'
 import { ShipmentFilterBar } from '@/components/admin/shipment-filter-bar'
 import { ShipmentsTable } from '@/components/admin/shipments-table'
@@ -20,9 +20,11 @@ export default async function ShipmentsPage({ searchParams }: Props) {
     search: search || undefined,
   }
 
-  const [shipments, statusCounts] = await Promise.all([
+  const db = await createClient()
+  const [shipments, statusCounts, staff] = await Promise.all([
     getShipments(filters),
     getShipmentStatusCounts(),
+    getStaffUser(db),
   ])
 
   const emptyMessage =
@@ -39,12 +41,7 @@ export default async function ShipmentsPage({ searchParams }: Props) {
             Stock movements between warehouses and to dealers
           </p>
         </div>
-        <Button asChild>
-          <Link href="/shipments/load">
-            <ClipboardPaste className="mr-1.5 h-4 w-4" />
-            Paste loading message
-          </Link>
-        </Button>
+        <OrderEntryButtons role={staff?.role} />
       </div>
 
       <div className="mb-6">

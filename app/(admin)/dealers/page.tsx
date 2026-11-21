@@ -18,7 +18,7 @@ export default async function DealersPage() {
             <Button asChild variant="outline">
               <Link href="/dealer-orders/new">
                 <Plus className="mr-1.5 h-4 w-4" />
-                New order
+                New dealer order
               </Link>
             </Button>
             <Button asChild>

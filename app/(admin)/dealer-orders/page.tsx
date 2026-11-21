@@ -3,6 +3,9 @@ import { getDealerOrders } from '@/lib/db/dealer-orders'
 import { StatusBadge } from '@/components/admin/status-badge'
 import { PageHeader } from '@/components/admin/page-header'
 import { cn } from '@/lib/utils'
+import { createClient } from '@/lib/supabase/server'
+import { getStaffUser } from '@/lib/auth/roles'
+import { OrderEntryButtons } from '@/components/admin/order-entry-buttons'
 
 type Props = {
   searchParams: Promise<{ status?: string }>
@@ -31,7 +34,11 @@ function formatSummary(items: Array<{ sku_code: string; quantity: number }>): st
 export default async function DealerOrdersPage({ searchParams }: Props) {
   const { status } = await searchParams
   const activeStatus = status && status !== 'all' ? status : undefined
-  const orders = await getDealerOrders(activeStatus)
+  const db = await createClient()
+  const [orders, staff] = await Promise.all([
+    getDealerOrders(activeStatus),
+    getStaffUser(db),
+  ])
 
   const activeFilter = status ?? 'all'
 
@@ -40,6 +47,7 @@ export default async function DealerOrdersPage({ searchParams }: Props) {
       <PageHeader
         title="Dealer orders"
         subtitle="Orders received from across the dealer network"
+        actions={<OrderEntryButtons role={staff?.role} />}
       />
 
       {/* Filter pills */}
