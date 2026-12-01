@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, MapPin } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { productImageUrl } from '@/lib/db/product-gallery'
 import {
@@ -10,11 +10,21 @@ import {
 
 type ProductRow = {
   id: string
+  sku_code: string
   display_name: string
   color: string | null
   category: string
   unit_label: string | null
   image_path: string | null
+}
+
+/**
+ * Engines are stocked as their own product for the warehouse, but a dealer
+ * never orders one: every motorcycle is delivered with its engine. Listing
+ * them here would only invite a double order.
+ */
+function comesWithTheBike(row: ProductRow): boolean {
+  return /engine/i.test(row.sku_code) || /engine/i.test(row.display_name)
 }
 
 // Bikes first — that is what nearly every order is for.
@@ -27,13 +37,21 @@ export default async function DealerNewOrderPage() {
   const supabase = await createClient()
 
   // RLS already limits a dealer to active products.
-  const { data } = await supabase
-    .from('products')
-    .select('id, display_name, color, category, unit_label, image_path')
-    .eq('active', true)
-    .order('display_name')
+  const [{ data }, { data: dealer }] = await Promise.all([
+    supabase
+      .from('products')
+      .select('id, sku_code, display_name, color, category, unit_label, image_path')
+      .eq('active', true)
+      .order('display_name'),
+    // RLS returns only the signed-in dealer's own record.
+    supabase.from('dealers').select('city, state').is('deleted_at', null).maybeSingle(),
+  ])
 
-  const rows = (data ?? []) as ProductRow[]
+  const rows = ((data ?? []) as ProductRow[]).filter((r) => !comesWithTheBike(r))
+  const deliverTo = [dealer?.city, dealer?.state]
+    .map((part) => (typeof part === 'string' ? part.trim() : ''))
+    .filter(Boolean)
+    .join(', ')
 
   const toProduct = (r: ProductRow): OrderableProduct => ({
     id: r.id,
@@ -65,9 +83,15 @@ export default async function DealerNewOrderPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-heading">Place an order</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Choose how many of each product you want. The office confirms the order and arranges
-          delivery.
+          Enter how many of each product you want. Every motorcycle comes with its engine. The
+          office confirms the order and arranges delivery.
         </p>
+        {deliverTo && (
+          <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+            <MapPin className="h-3.5 w-3.5" />
+            Delivered to {deliverTo}
+          </p>
+        )}
       </div>
 
       {groups.length === 0 ? (

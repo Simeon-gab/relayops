@@ -18,6 +18,7 @@ import { notifyAllAdmins } from '@/lib/notifications'
 
 const MAX_QTY_PER_LINE = 10_000
 const MAX_NOTES = 1_000
+const MAX_COLOURS = 300
 
 export interface PlaceOrderItemInput {
   product_id: string
@@ -30,6 +31,7 @@ export type PlaceDealerOrderResult =
 
 export async function placeDealerOrder(input: {
   items: PlaceOrderItemInput[]
+  colours?: string
   notes?: string
 }): Promise<PlaceDealerOrderResult> {
   // ── 1. Who is ordering ─────────────────────────────────────────────────────
@@ -79,7 +81,11 @@ export async function placeDealerOrder(input: {
     }
   }
 
-  const notes = input.notes?.trim().slice(0, MAX_NOTES) || null
+  // The order has one notes column, so the colour request leads it on its own
+  // line where the office reads it first.
+  const colours = input.colours?.trim().slice(0, MAX_COLOURS)
+  const extra = input.notes?.trim().slice(0, MAX_NOTES)
+  const notes = [colours ? `Colours: ${colours}` : null, extra || null].filter(Boolean).join('\n') || null
 
   // Only products a dealer is allowed to see (active ones) can be ordered.
   const productIds = [...wanted.keys()]
