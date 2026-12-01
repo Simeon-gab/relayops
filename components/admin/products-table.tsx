@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { DataTable, type Column } from './data-table'
-import { CATEGORY_LABELS, formatNairaCurrency, formatQty } from '@/lib/utils/format'
+import { CATEGORY_LABELS, formatQty } from '@/lib/utils/format'
 import type { ProductSummary } from '@/types/products'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -44,15 +44,6 @@ const columns: Column<ProductSummary>[] = [
     header: 'Color',
     className: 'hidden lg:table-cell',
     cell: (r) => <span className="text-slate-600">{r.color ?? '—'}</span>,
-  },
-  {
-    header: 'Sell price',
-    className: 'hidden text-right sm:table-cell',
-    cell: (r) => (
-      <span className="tabular-nums">
-        {r.sell_price_naira != null ? formatNairaCurrency(r.sell_price_naira) : '—'}
-      </span>
-    ),
   },
   {
     header: 'Stock',

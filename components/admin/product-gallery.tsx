@@ -44,7 +44,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
   }
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
       <div className="group relative overflow-hidden rounded-xl border bg-white">
         <button
           type="button"
@@ -74,7 +74,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
       </div>
 
       {count > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1">
           {images.map((src, i) => (
             <button
               key={src}
@@ -99,7 +99,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
           role="dialog"
           aria-modal="true"
           aria-label={`${alt} photos`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
+          className="fixed inset-0 z-50 flex touch-none items-center justify-center overscroll-contain bg-black/90"
           onClick={() => setOpen(false)}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
