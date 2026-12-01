@@ -5,7 +5,8 @@
  * The admin "new dealer" form records a dealer but gives them no way in — it
  * writes a `dealers` row and stops. A working login needs three linked pieces:
  *   1. a Supabase Auth account (what they type a password into)
- *   2. a `users` row with role 'dealer' (what the layout checks)
+ *   2. a `users` row with role 'dealer' and `dealer_id` set (what the layout
+ *      and the row-level security rules check)
  *   3. `dealers.user_id` pointing at it (what RLS scopes their data by)
  * Create any one without the others and you get a login that authenticates but
  * sees nothing, or a dealer that exists but can never sign in.
@@ -223,7 +224,9 @@ for (const { dealer, login } of workable) {
   const { error: profileErr } = await db
     .from('users')
     .upsert(
-      { id: userId, email, role: 'dealer', display_name: dealer.business_name },
+      // dealer_id is what the portal layout and the RLS helper read. Without it
+      // the login authenticates and then bounces between /portal and /sign-in.
+      { id: userId, email, role: 'dealer', dealer_id: dealer.id, display_name: dealer.business_name },
       { onConflict: 'id' }
     )
   if (profileErr) {

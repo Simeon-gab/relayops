@@ -85,9 +85,13 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Authenticated user landing on sign-in page → redirect to their home
+  // Authenticated user landing on sign-in page → redirect to their home.
+  // Except when a layout sent them here with ?error=… because their account is
+  // set up wrong: bouncing them home again would loop forever (a blank page),
+  // so let the sign-in page load and show the reason.
   if (pathname === '/sign-in') {
-    const home = role === 'admin' ? '/dashboard' : '/portal'
+    if (request.nextUrl.searchParams.has('error')) return supabaseResponse
+    const home = role === 'dealer' ? '/portal' : '/dashboard'
     return NextResponse.redirect(new URL(home, request.url))
   }
 

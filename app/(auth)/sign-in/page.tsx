@@ -1,6 +1,21 @@
 import { SignInForm } from '@/components/shared/sign-in-form'
 
-export default function SignInPage() {
+/** Why a layout or the proxy sent someone back here. */
+const ACCOUNT_ERRORS: Record<string, string> = {
+  no_role: 'This account has no role assigned yet. Ask the administrator to finish setting it up.',
+  invalid_role: 'This account has a role the system does not recognise. Ask the administrator to check it.',
+  no_dealer_link:
+    'This login is not linked to a dealer record yet. Ask the administrator to finish setting it up.',
+}
+
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>
+}) {
+  const { error } = await searchParams
+  const accountError = error ? (ACCOUNT_ERRORS[error] ?? 'Sign-in could not be completed.') : null
+
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       {/* Left panel — desktop only */}
@@ -30,6 +45,15 @@ export default function SignInPage() {
           <p className="mt-1.5 text-sm text-muted-foreground">
             Welcome back. Enter your credentials to continue.
           </p>
+
+          {accountError && (
+            <p
+              role="alert"
+              className="mt-6 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
+            >
+              {accountError}
+            </p>
+          )}
 
           <div className="mt-8">
             <SignInForm />
