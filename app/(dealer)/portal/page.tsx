@@ -1,4 +1,5 @@
-import { ClipboardList, Truck, Receipt } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowRight, ClipboardList, Truck, Receipt, ShoppingCart } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { StatCard } from '@/components/admin/stat-card'
 import { formatNaira } from '@/lib/utils/format'
@@ -52,6 +53,22 @@ export default async function DealerDashboardPage() {
           Overview of your orders, shipments, and payments.
         </p>
       </div>
+
+      <Link
+        href="/portal/orders/new"
+        className="group mb-6 flex items-center gap-4 rounded-xl border border-border bg-card px-5 py-4 transition-colors hover:bg-subtle"
+      >
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <ShoppingCart className="h-5 w-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-heading">Place an order</p>
+          <p className="text-sm text-muted-foreground">
+            Choose the products and quantities you need and send them to the office.
+          </p>
+        </div>
+        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+      </Link>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard

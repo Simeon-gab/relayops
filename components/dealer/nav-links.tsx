@@ -8,11 +8,13 @@ import {
   Truck,
   Receipt,
   Upload,
+  PlusCircle,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const navItems = [
   { label: 'Dashboard',      href: '/portal',                icon: LayoutGrid,   exact: true },
+  { label: 'Place Order',    href: '/portal/orders/new',     icon: PlusCircle },
   { label: 'My Orders',      href: '/portal/orders',         icon: ClipboardList },
   { label: 'Shipments',      href: '/portal/shipments',      icon: Truck },
   { label: 'Payments',       href: '/portal/payments',       icon: Receipt },
@@ -25,13 +27,17 @@ interface NavLinksProps {
 
 export function DealerNavLinks({ onNavigate }: NavLinksProps) {
   const pathname = usePathname()
+  // The most specific match wins, so /portal/orders/new lights up "Place Order", not "My Orders".
+  const activeHref = navItems
+    .filter(({ href, exact }) =>
+      exact ? pathname === href : pathname === href || pathname.startsWith(href + '/')
+    )
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href
 
   return (
     <nav className="flex flex-col gap-0.5">
-      {navItems.map(({ label, href, icon: Icon, exact }) => {
-        const isActive = exact
-          ? pathname === href
-          : pathname === href || pathname.startsWith(href + '/')
+      {navItems.map(({ label, href, icon: Icon }) => {
+        const isActive = href === activeHref
         return (
           <Link
             key={href}

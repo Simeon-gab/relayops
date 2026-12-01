@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { StatusBadge } from '@/components/admin/status-badge'
 import { formatNaira } from '@/lib/utils/format'
@@ -43,17 +44,26 @@ export default async function DealerOrdersPage() {
 
   return (
     <div className="p-6 md:p-8 max-w-7xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-heading">My Orders</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Orders you&apos;ve placed with Hungkee Motorcycle.
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-heading">My Orders</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Orders you&apos;ve placed with Hungkee Motorcycle.
+          </p>
+        </div>
+        <Link
+          href="/portal/orders/new"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-brand-deep px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-mid"
+        >
+          <Plus className="h-4 w-4" />
+          Place order
+        </Link>
       </div>
 
       {orders.length === 0 ? (
         <div className="rounded-lg border border-border bg-card p-6">
           <p className="text-sm text-muted-foreground">
-            You have no orders yet. Orders will appear here once placed.
+            You have no orders yet. Tap &ldquo;Place order&rdquo; to make your first one.
           </p>
         </div>
       ) : (
