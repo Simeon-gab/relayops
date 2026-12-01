@@ -21,6 +21,8 @@ import {
 import { confirmLoading, parseLoadingMessage } from '@/app/actions/loading'
 import { formatQty } from '@/lib/utils/format'
 import type { LoadingDraft, LoadingLine, LoadingLoad, LoadingOptions } from '@/types/loading'
+import { useLocale, useT } from '@/components/i18n/locale-provider'
+import { hasMessage } from '@/lib/i18n/translate'
 
 const EXAMPLE = 'Today loading to Kara/mina 10 beat 80 cristal 2 cartoon of spear part 4 tyre with alloy wheel'
 
@@ -28,6 +30,14 @@ const emptyLine = (): LoadingLine => ({ product_id: null, quantity: 1, color: nu
 
 export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
   const router = useRouter()
+  const t = useT()
+  const locale = useLocale()
+  // "cartons" / "pieces" in English; the measure word in Chinese.
+  const unitPlural = (unit: string) => {
+    if (locale === 'en') return `${unit}s`
+    const key = `unit.${unit}`
+    return hasMessage(key) ? t(key, { count: 2 }) : unit
+  }
   const [message, setMessage] = useState('')
   const [draft, setDraft] = useState<LoadingDraft | null>(null)
   const [error, setError] = useState('')
@@ -94,7 +104,7 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
         })),
       })
       if (!res.success) { setError(res.error); return }
-      toast.success(`${res.shipmentIds.length} load${res.shipmentIds.length === 1 ? '' : 's'} dispatched`)
+      toast.success(t('shipments.load.dispatchedToast', { count: res.shipmentIds.length }))
       router.push(`/shipments/statement?ids=${res.shipmentIds.join(',')}`)
     })
   }
@@ -104,7 +114,7 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
     return (
       <div className="max-w-2xl space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="loading-message">WhatsApp message</Label>
+          <Label htmlFor="loading-message">{t('shipments.load.messageLabel')}</Label>
           <Textarea
             id="loading-message"
             rows={7}
@@ -114,13 +124,13 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
             disabled={isParsing}
           />
           <p className="text-xs text-slate-400">
-            Paste it exactly as sent — spelling like &ldquo;cristal&rdquo; or &ldquo;cartoon&rdquo; is fine. Several destinations in one message work too.
+            {t('shipments.load.pasteHint')}
           </p>
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
         <Button onClick={parse} disabled={isParsing || !message.trim()}>
           <Sparkles className="mr-1.5 h-4 w-4" />
-          {isParsing ? 'Arranging…' : 'Arrange'}
+          {isParsing ? t('shipments.load.arranging') : t('shipments.load.arrange')}
         </Button>
       </div>
     )
@@ -131,19 +141,19 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <div className="space-y-4">
         <div className="rounded-xl border bg-slate-50 px-4 py-3 text-sm text-slate-600">
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-400">Original message</p>
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-400">{t('shipments.load.originalMessage')}</p>
           <p className="whitespace-pre-wrap">{message}</p>
         </div>
 
         {draft.parsed_by === 'rules' && (
           <p className="text-sm text-amber-700">
-            AI was unavailable, so this was arranged by simple rules. Check each line carefully.
+            {t('shipments.load.rulesFallback')}
           </p>
         )}
         {draft.issues.length > 0 && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             <p className="mb-1 flex items-center gap-1.5 font-medium">
-              <AlertTriangle className="h-4 w-4" /> Check these
+              <AlertTriangle className="h-4 w-4" /> {t('shipments.load.checkThese')}
             </p>
             <ul className="list-disc space-y-0.5 pl-5">
               {draft.issues.map((i, n) => <li key={n}>{i}</li>)}
@@ -158,27 +168,28 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
               <div className="flex flex-wrap items-end gap-3 border-b px-4 py-3">
                 <div className="min-w-56 flex-1 space-y-1">
                   <Label className="text-xs text-slate-500">
-                    Load {i + 1}
-                    {load.destination_text && <> · message says &ldquo;{load.destination_text}&rdquo;</>}
+                    {load.destination_text
+                      ? t('shipments.load.loadNSays', { n: i + 1, text: load.destination_text })
+                      : t('shipments.load.loadN', { n: i + 1 })}
                   </Label>
                   <Select
                     value={load.destination_key ?? undefined}
                     onValueChange={(v) => updateLoad(i, { destination_key: v })}
                   >
                     <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Choose destination" />
+                      <SelectValue placeholder={t('shipments.load.chooseDestination')} />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        <SelectLabel>Warehouses</SelectLabel>
+                        <SelectLabel>{t('shipments.load.warehouses')}</SelectLabel>
                         {warehouses.map((d) => (
                           <SelectItem key={d.key} value={d.key}>
-                            {d.name}{d.partner ? ' (partner)' : ''}
+                            {d.partner ? t('shipments.load.partnerOption', { name: d.name }) : d.name}
                           </SelectItem>
                         ))}
                       </SelectGroup>
                       <SelectGroup>
-                        <SelectLabel>Dealers</SelectLabel>
+                        <SelectLabel>{t('shipments.load.dealers')}</SelectLabel>
                         {dealers.map((d) => (
                           <SelectItem key={d.key} value={d.key}>
                             {d.name}{d.city ? ` — ${d.city}` : ''}
@@ -194,7 +205,7 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
                     size="sm"
                     onClick={() => setDraft({ ...draft, loads: draft.loads.filter((_, j) => j !== i) })}
                   >
-                    <Trash2 className="mr-1 h-3.5 w-3.5" /> Remove load
+                    <Trash2 className="mr-1 h-3.5 w-3.5" /> {t('shipments.load.removeLoad')}
                   </Button>
                 )}
               </div>
@@ -205,17 +216,17 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
                   className="mt-0.5"
                 />
                 <span className="text-sm">
-                  <span className="font-medium text-slate-700">Transloaded truck-to-truck</span>
+                  <span className="font-medium text-slate-700">{t('shipments.load.transloadTitle')}</span>
                   <span className="block text-xs text-slate-500">
                     {load.transload
-                      ? 'Did not enter the warehouse — recorded as a load, Lagos stock is not touched.'
-                      : 'Turn on if this went straight from one truck to another without entering the warehouse.'}
+                      ? t('shipments.load.transloadOn')
+                      : t('shipments.load.transloadOff')}
                   </span>
                 </span>
               </label>
               {dest?.partner && !load.transload && (
                 <p className="border-b bg-slate-50 px-4 py-2 text-xs text-slate-500">
-                  Partner warehouse — this leaves our stock and is recorded as delivered to the owner.
+                  {t('shipments.load.partnerWarehouseNote')}
                 </p>
               )}
 
@@ -230,25 +241,27 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
                           onValueChange={(v) => updateLine(i, k, { product_id: v })}
                         >
                           <SelectTrigger className={`w-full ${!line.product_id ? 'border-amber-400' : ''}`}>
-                            <SelectValue placeholder="Choose product" />
+                            <SelectValue placeholder={t('shipments.load.chooseProduct')} />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectGroup>
-                              <SelectLabel>Motorcycles</SelectLabel>
+                              <SelectLabel>{t('shipments.load.motorcycles')}</SelectLabel>
                               {options.products.filter((x) => x.category !== 'spare_part').map((x) => (
                                 <SelectItem key={x.id} value={x.id}>{x.display_name}</SelectItem>
                               ))}
                             </SelectGroup>
                             <SelectGroup>
-                              <SelectLabel>Spare parts</SelectLabel>
+                              <SelectLabel>{t('shipments.load.spareParts')}</SelectLabel>
                               {options.products.filter((x) => x.category === 'spare_part').map((x) => (
-                                <SelectItem key={x.id} value={x.id}>{x.display_name} ({x.unit_label}s)</SelectItem>
+                                <SelectItem key={x.id} value={x.id}>
+                                  {t('shipments.load.productWithUnit', { name: x.display_name, unit: unitPlural(x.unit_label) })}
+                                </SelectItem>
                               ))}
                             </SelectGroup>
                           </SelectContent>
                         </Select>
                         {line.source_text && (
-                          <p className="mt-1 truncate text-xs text-slate-400">from &ldquo;{line.source_text}&rdquo;</p>
+                          <p className="mt-1 truncate text-xs text-slate-400">{t('shipments.load.fromText', { text: line.source_text })}</p>
                         )}
                       </div>
                       <Input
@@ -258,18 +271,18 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
                         value={line.quantity || ''}
                         onChange={(e) => updateLine(i, k, { quantity: parseInt(e.target.value, 10) || 0 })}
                         className="tabular-nums"
-                        aria-label={p ? `Quantity in ${p.unit_label}s` : 'Quantity'}
+                        aria-label={p ? t('shipments.load.quantityIn', { unit: unitPlural(p.unit_label) }) : t('common.quantity')}
                       />
                       <Input
                         value={line.color ?? ''}
                         onChange={(e) => updateLine(i, k, { color: e.target.value || null })}
-                        placeholder="Colour"
+                        placeholder={t('shipments.load.colour')}
                         className="col-span-1"
                       />
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label="Remove line"
+                        aria-label={t('shipments.load.removeLine')}
                         onClick={() => updateLoad(i, { lines: load.lines.filter((_, n) => n !== k) })}
                       >
                         <Trash2 className="h-4 w-4 text-slate-400" />
@@ -280,7 +293,7 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
               </div>
               <div className="px-4 py-3">
                 <Button variant="outline" size="sm" onClick={() => updateLoad(i, { lines: [...load.lines, emptyLine()] })}>
-                  <Plus className="mr-1 h-3.5 w-3.5" /> Add line
+                  <Plus className="mr-1 h-3.5 w-3.5" /> {t('shipments.load.addLine')}
                 </Button>
               </div>
             </div>
@@ -293,14 +306,14 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
             setDraft({ ...draft, loads: [...draft.loads, { destination_key: null, destination_text: '', transload: false, lines: [emptyLine()] }] })
           }
         >
-          <Plus className="mr-1 h-4 w-4" /> Add another destination
+          <Plus className="mr-1 h-4 w-4" /> {t('shipments.load.addDestination')}
         </Button>
       </div>
 
       {/* ── Summary ── */}
       <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
         <div className="rounded-xl border bg-white p-4">
-          <Label htmlFor="load-date" className="text-xs text-slate-500">Loading date</Label>
+          <Label htmlFor="load-date" className="text-xs text-slate-500">{t('shipments.load.loadingDate')}</Label>
           <Input
             id="load-date"
             type="date"
@@ -309,15 +322,15 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
             className="mt-1"
           />
           <p className="mt-1 text-xs text-slate-400">
-            Everything is recorded on this date, even if you are entering it days later.
+            {t('shipments.load.dateHint')}
           </p>
 
           <p className="mb-2 mt-4 text-xs font-medium uppercase tracking-wide text-slate-400">
-            Leaving {options.origin_warehouse_name}
+            {t('shipments.load.leaving', { warehouse: options.origin_warehouse_name })}
           </p>
           {totals.length === 0 ? (
             <p className="text-sm text-slate-400">
-              {transloaded.length ? 'Nothing — stock is not touched.' : 'No items yet.'}
+              {transloaded.length ? t('shipments.load.nothingLeaving') : t('shipments.load.noItemsYet')}
             </p>
           ) : (
             <ul className="space-y-1.5 text-sm">
@@ -327,7 +340,7 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
                   <li key={product.id} className="flex justify-between gap-3">
                     <span>{product.display_name}</span>
                     <span className={`tabular-nums ${over ? 'font-semibold text-red-600' : 'font-medium'}`}>
-                      {formatQty(qty, product.unit_label)}
+                      {formatQty(qty, product.unit_label, locale)}
                       <span className="ml-1 text-xs font-normal text-slate-400">/ {product.lagos_stock}</span>
                     </span>
                   </li>
@@ -338,13 +351,13 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
           {transloaded.length > 0 && (
             <>
               <p className="mb-2 mt-4 text-xs font-medium uppercase tracking-wide text-slate-400">
-                Transloaded — not from stock
+                {t('shipments.load.transloadedNotStock')}
               </p>
               <ul className="space-y-1.5 text-sm">
                 {transloaded.map(({ product, qty }) => (
                   <li key={product.id} className="flex justify-between gap-3">
                     <span>{product.display_name}</span>
-                    <span className="font-medium tabular-nums">{formatQty(qty, product.unit_label)}</span>
+                    <span className="font-medium tabular-nums">{formatQty(qty, product.unit_label, locale)}</span>
                   </li>
                 ))}
               </ul>
@@ -352,7 +365,7 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
           )}
           {shortages.length > 0 && (
             <p className="mt-3 text-xs text-red-600">
-              Lagos doesn&apos;t have enough of the items in red. Fix the quantities, record the stock arriving first, or mark the load as transloaded if it never entered the warehouse.
+              {t('shipments.load.shortageHelp')}
             </p>
           )}
         </div>
@@ -362,10 +375,10 @@ export function LoadingMessageForm({ options }: { options: LoadingOptions }) {
         <div className="flex flex-col gap-2">
           <Button onClick={confirm} disabled={isSaving || incomplete || shortages.length > 0}>
             <Truck className="mr-1.5 h-4 w-4" />
-            {isSaving ? 'Recording…' : `Confirm & dispatch ${draft.loads.length} load${draft.loads.length === 1 ? '' : 's'}`}
+            {isSaving ? t('shipments.load.recording') : t('shipments.load.confirmDispatch', { count: draft.loads.length })}
           </Button>
           <Button variant="ghost" onClick={() => { setDraft(null); setError('') }} disabled={isSaving}>
-            Back to message
+            {t('shipments.load.backToMessage')}
           </Button>
         </div>
       </aside>

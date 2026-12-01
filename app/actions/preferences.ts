@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getStaffUser } from '@/lib/auth/roles'
 import { MD_FULL_VIEW_COOKIE } from '@/lib/auth/md-view'
+import { LOCALE_COOKIE, isLocale, type Locale } from '@/lib/i18n/config'
 
 const ONE_YEAR = 60 * 60 * 24 * 365
 
@@ -35,5 +36,26 @@ export async function setMdFullView(enabled: boolean): Promise<void> {
   }
 
   // The sidebar lives in the layout, so refresh everything under it.
+  revalidatePath('/', 'layout')
+}
+
+/**
+ * Switch the display language. Anyone signed in may choose — it changes only
+ * what their own browser is shown, never what they are allowed to do.
+ */
+export async function setLocale(locale: Locale): Promise<void> {
+  if (!isLocale(locale)) return
+
+  const store = await cookies()
+  store.set({
+    name: LOCALE_COOKIE,
+    value: locale,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: ONE_YEAR,
+  })
+
   revalidatePath('/', 'layout')
 }

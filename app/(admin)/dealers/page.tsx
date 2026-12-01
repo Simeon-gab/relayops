@@ -4,27 +4,29 @@ import { Button } from '@/components/ui/button'
 import { getDealers } from '@/lib/db/dealers'
 import { DealersTable } from '@/components/admin/dealers-table'
 import { PageHeader } from '@/components/admin/page-header'
+import { getT } from '@/lib/i18n/server'
 
 export default async function DealersPage() {
   const dealers = await getDealers()
+  const t = await getT()
 
   return (
     <div className="px-6 py-10">
       <PageHeader
-        title="Dealers"
-        subtitle="Hungkee dealer network across Nigeria"
+        title={t('dealers.title')}
+        subtitle={t('dealers.subtitle')}
         actions={
           <div className="flex gap-2">
             <Button asChild variant="outline">
               <Link href="/dealer-orders/new">
                 <Plus className="mr-1.5 h-4 w-4" />
-                New dealer order
+                {t('entry.newDealerOrder')}
               </Link>
             </Button>
             <Button asChild>
               <Link href="/dealers/new">
                 <Plus className="mr-1.5 h-4 w-4" />
-                New dealer
+                {t('dealers.new')}
               </Link>
             </Button>
           </div>

@@ -7,6 +7,9 @@ import { DraftMessageButton } from '@/components/admin/draft-message-button'
 import { getShipment } from '@/lib/db/shipments'
 import { formatNairaCurrency, formatQty } from '@/lib/utils/format'
 import type { ShipmentItemRow, StatusEvent } from '@/types/shipments'
+import { getLocale } from '@/lib/i18n/server'
+import { intlLocale, type Locale } from '@/lib/i18n/config'
+import { createT, hasMessage } from '@/lib/i18n/translate'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -14,8 +17,8 @@ type Props = {
 
 const LANG_LABELS: Record<string, string> = { en: 'EN', ha: 'HA', yo: 'YO', ig: 'IG' }
 
-function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-NG', {
+function formatDateTime(iso: string, locale: Locale): string {
+  return new Date(iso).toLocaleDateString(intlLocale(locale), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -24,9 +27,9 @@ function formatDateTime(iso: string): string {
   })
 }
 
-function formatDate(iso: string | null): string {
+function formatDate(iso: string | null, locale: Locale): string {
   if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('en-NG', {
+  return new Date(iso).toLocaleDateString(intlLocale(locale), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -39,9 +42,16 @@ export default async function ShipmentDetailPage({ params }: Props) {
 
   if (!shipment) notFound()
 
+  const locale = await getLocale()
+  const t = createT(locale)
+  const sourceLabel = (source: string) => {
+    const key = `shipments.source.${source}`
+    return hasMessage(key) ? t(key) : source.replace(/_/g, ' ')
+  }
+
   const isDealer = shipment.shipment_type === 'dealer'
   const shortId = shipment.id.slice(-8)
-  const heading = isDealer ? `Dealer shipment` : `Warehouse transfer`
+  const heading = isDealer ? t('shipments.detail.dealerShipment') : t('shipments.warehouseTransfer')
 
   const totalItems = shipment.items.reduce((s, i) => s + i.quantity, 0)
   const totalValue = shipment.items.reduce(
@@ -57,7 +67,7 @@ export default async function ShipmentDetailPage({ params }: Props) {
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-heading"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
-        Back to shipments
+        {t('shipments.backToShipments')}
       </Link>
 
       {/* Header */}
@@ -71,14 +81,16 @@ export default async function ShipmentDetailPage({ params }: Props) {
             <StatusBadge status={shipment.status} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Dispatched {formatDate(shipment.dispatched_at)} ·{' '}
-            {totalItems} unit{totalItems !== 1 ? 's' : ''}
+            {t('shipments.detail.dispatchedLine', {
+              date: formatDate(shipment.dispatched_at, locale),
+              count: totalItems,
+            })}
           </p>
         </div>
         <div className="flex items-center gap-2">
           {isDealer && shipment.destination_dealer && (
             <DraftMessageButton
-              label="Draft message"
+              label={t('shipments.detail.draftMessage')}
               dealerId={shipment.destination_dealer.id}
               contextType="shipment"
               contextId={shipment.id}
@@ -104,7 +116,7 @@ export default async function ShipmentDetailPage({ params }: Props) {
             className="inline-flex h-9 items-center gap-1.5 rounded-md border bg-white px-3 text-sm font-medium text-heading hover:bg-slate-50"
           >
             <Printer className="h-4 w-4" />
-            Statement
+            {t('shipments.detail.statement')}
           </Link>
           <ShipmentStatusActions shipment={{ id: shipment.id, status: shipment.status }} />
         </div>
@@ -113,7 +125,7 @@ export default async function ShipmentDetailPage({ params }: Props) {
       {/* Stats grid */}
       <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div className="rounded-xl border bg-white p-4">
-          <p className="text-xs text-muted-foreground">Origin</p>
+          <p className="text-xs text-muted-foreground">{t('shipments.detail.origin')}</p>
           <p className="mt-1 font-mono text-base font-semibold text-heading">
             {shipment.origin_warehouse.code}
           </p>
@@ -121,7 +133,7 @@ export default async function ShipmentDetailPage({ params }: Props) {
         </div>
 
         <div className="rounded-xl border bg-white p-4">
-          <p className="text-xs text-muted-foreground">Destination</p>
+          <p className="text-xs text-muted-foreground">{t('common.destination')}</p>
           {isDealer && shipment.destination_dealer ? (
             <>
               <p className="mt-1 text-base font-semibold text-heading">
@@ -148,7 +160,7 @@ export default async function ShipmentDetailPage({ params }: Props) {
         {isDealer && (
           <>
             <div className="rounded-xl border bg-white p-4">
-              <p className="text-xs text-muted-foreground">Total amount</p>
+              <p className="text-xs text-muted-foreground">{t('shipments.detail.totalAmount')}</p>
               <p className="mt-1 text-base font-semibold tabular-nums text-heading">
                 {shipment.total_amount_naira != null
                   ? formatNairaCurrency(shipment.total_amount_naira)
@@ -158,8 +170,8 @@ export default async function ShipmentDetailPage({ params }: Props) {
             <div className="rounded-xl border bg-white p-4">
               <p className="text-xs text-muted-foreground">
                 {shipment.amount_paid_naira >= (shipment.total_amount_naira ?? 0)
-                  ? 'Paid in full'
-                  : 'Outstanding'}
+                  ? t('shipments.detail.paidInFull')
+                  : t('shipments.detail.outstanding')}
               </p>
               {shipment.total_amount_naira != null ? (
                 <p
@@ -184,23 +196,23 @@ export default async function ShipmentDetailPage({ params }: Props) {
       {/* Shipment items */}
       <div className="mb-6">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Shipment items
+          {t('shipments.detail.items')}
         </h2>
         <div className="overflow-x-auto rounded-xl border bg-white">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-subtle text-left">
-                <th className="px-4 py-3 font-medium text-muted-foreground">SKU</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Product</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Color</th>
-                <th className="px-4 py-3 text-right font-medium text-muted-foreground">Qty</th>
+                <th className="px-4 py-3 font-medium text-muted-foreground">{t('shipments.detail.sku')}</th>
+                <th className="px-4 py-3 font-medium text-muted-foreground">{t('common.product')}</th>
+                <th className="px-4 py-3 font-medium text-muted-foreground">{t('shipments.detail.color')}</th>
+                <th className="px-4 py-3 text-right font-medium text-muted-foreground">{t('shipments.detail.qty')}</th>
                 {isDealer && (
                   <>
                     <th className="px-4 py-3 text-right font-medium text-muted-foreground">
-                      Unit price
+                      {t('shipments.detail.unitPrice')}
                     </th>
                     <th className="px-4 py-3 text-right font-medium text-muted-foreground">
-                      Subtotal
+                      {t('shipments.detail.subtotal')}
                     </th>
                   </>
                 )}
@@ -213,7 +225,7 @@ export default async function ShipmentDetailPage({ params }: Props) {
                     colSpan={isDealer ? 6 : 4}
                     className="py-10 text-center text-sm text-muted-foreground"
                   >
-                    No items recorded.
+                    {t('shipments.detail.noItems')}
                   </td>
                 </tr>
               ) : (
@@ -232,7 +244,7 @@ export default async function ShipmentDetailPage({ params }: Props) {
                         {item.color ?? '—'}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <span className="tabular-nums font-semibold">{formatQty(item.quantity, item.unit_label)}</span>
+                        <span className="tabular-nums font-semibold">{formatQty(item.quantity, item.unit_label, locale)}</span>
                       </td>
                       {isDealer && (
                         <>
@@ -255,7 +267,7 @@ export default async function ShipmentDetailPage({ params }: Props) {
                       colSpan={isDealer ? 3 : 3}
                       className="px-4 py-3 text-sm font-semibold text-foreground"
                     >
-                      Total
+                      {t('shipments.statement.total')}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <span className="tabular-nums font-bold">{totalItems}</span>
@@ -281,11 +293,11 @@ export default async function ShipmentDetailPage({ params }: Props) {
       {/* Timeline */}
       <div className="mb-6">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Timeline
+          {t('shipments.detail.timeline')}
         </h2>
         <div className="rounded-xl border bg-white px-4 py-4">
           {shipment.status_events.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No status events recorded.</p>
+            <p className="text-sm text-muted-foreground">{t('shipments.detail.noEvents')}</p>
           ) : (
             <ol className="space-y-0">
               {shipment.status_events.map((ev: StatusEvent, idx) => (
@@ -301,10 +313,10 @@ export default async function ShipmentDetailPage({ params }: Props) {
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={ev.to_status} />
                       <span className="text-xs text-muted-foreground">
-                        {formatDateTime(ev.event_at)}
+                        {formatDateTime(ev.event_at, locale)}
                       </span>
                       <span className="text-xs text-muted-foreground capitalize">
-                        via {ev.source.replace(/_/g, ' ')}
+                        {t('shipments.detail.via', { source: sourceLabel(ev.source) })}
                       </span>
                     </div>
                     {ev.notes && (
@@ -321,13 +333,13 @@ export default async function ShipmentDetailPage({ params }: Props) {
       {/* Destination details */}
       <div className="mb-6">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Destination details
+          {t('shipments.detail.destinationDetails')}
         </h2>
         <div className="rounded-xl border bg-white px-4 py-4">
           {isDealer && shipment.destination_dealer ? (
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
               <div>
-                <dt className="text-xs text-muted-foreground">Business</dt>
+                <dt className="text-xs text-muted-foreground">{t('shipments.detail.business')}</dt>
                 <dd className="mt-0.5 text-sm font-medium">
                   <Link
                     href={`/dealers/${shipment.destination_dealer.id}`}
@@ -338,25 +350,25 @@ export default async function ShipmentDetailPage({ params }: Props) {
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Contact</dt>
+                <dt className="text-xs text-muted-foreground">{t('shipments.detail.contact')}</dt>
                 <dd className="mt-0.5 text-sm font-medium">
                   {shipment.destination_dealer.contact_name}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Phone</dt>
+                <dt className="text-xs text-muted-foreground">{t('shipments.detail.phone')}</dt>
                 <dd className="mt-0.5 text-sm font-medium">
                   {shipment.destination_dealer.phone}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Location</dt>
+                <dt className="text-xs text-muted-foreground">{t('shipments.detail.location')}</dt>
                 <dd className="mt-0.5 text-sm font-medium">
                   {shipment.destination_dealer.city}, {shipment.destination_dealer.state}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Language</dt>
+                <dt className="text-xs text-muted-foreground">{t('shipments.detail.language')}</dt>
                 <dd className="mt-0.5 text-sm font-medium">
                   {LANG_LABELS[shipment.destination_dealer.preferred_language] ??
                     shipment.destination_dealer.preferred_language.toUpperCase()}
@@ -366,20 +378,20 @@ export default async function ShipmentDetailPage({ params }: Props) {
           ) : shipment.destination_warehouse ? (
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
               <div>
-                <dt className="text-xs text-muted-foreground">Warehouse</dt>
+                <dt className="text-xs text-muted-foreground">{t('common.warehouse')}</dt>
                 <dd className="mt-0.5 font-mono text-sm font-medium">
                   {shipment.destination_warehouse.code}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Name</dt>
+                <dt className="text-xs text-muted-foreground">{t('shipments.detail.name')}</dt>
                 <dd className="mt-0.5 text-sm font-medium">
                   {shipment.destination_warehouse.name}
                 </dd>
               </div>
             </dl>
           ) : (
-            <p className="text-sm text-muted-foreground">No destination details available.</p>
+            <p className="text-sm text-muted-foreground">{t('shipments.detail.noDestination')}</p>
           )}
         </div>
       </div>
@@ -387,13 +399,13 @@ export default async function ShipmentDetailPage({ params }: Props) {
       {/* Notes */}
       <div>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Notes
+          {t('common.notes')}
         </h2>
         <div className="rounded-xl border bg-white px-4 py-4">
           {shipment.notes ? (
             <p className="text-sm text-foreground">{shipment.notes}</p>
           ) : (
-            <p className="text-sm text-muted-foreground">No notes.</p>
+            <p className="text-sm text-muted-foreground">{t('shipments.detail.noNotes')}</p>
           )}
         </div>
       </div>

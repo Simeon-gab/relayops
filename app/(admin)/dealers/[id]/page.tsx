@@ -7,6 +7,7 @@ import { DealerActivityTabs } from '@/components/admin/dealer-activity-tabs'
 import { DraftMessageButton } from '@/components/admin/draft-message-button'
 import { getDealer, getDealerActivity } from '@/lib/db/dealers'
 import { formatNaira } from '@/lib/utils/format'
+import { getT } from '@/lib/i18n/server'
 
 type Props = {
   params: Promise<{ id: string }>
@@ -24,12 +25,14 @@ export default async function DealerDetailPage({ params }: Props) {
 
   if (!dealer) notFound()
 
+  const t = await getT()
+
   const stats = [
-    { label: 'Total shipments', value: dealer.total_shipments },
-    { label: 'Active shipments', value: dealer.active_shipments },
-    { label: 'Total paid', value: formatNaira(dealer.total_paid_naira) },
+    { label: t('dealers.stat.totalShipments'), value: dealer.total_shipments },
+    { label: t('dealers.stat.activeShipments'), value: dealer.active_shipments },
+    { label: t('dealers.stat.totalPaid'), value: formatNaira(dealer.total_paid_naira) },
     {
-      label: 'Outstanding',
+      label: t('dealers.stat.outstanding'),
       value: formatNaira(dealer.outstanding_balance_naira),
       highlight: dealer.outstanding_balance_naira > 0,
     },
@@ -43,7 +46,7 @@ export default async function DealerDetailPage({ params }: Props) {
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
-        Back to dealers
+        {t('dealers.backToDealers')}
       </Link>
 
       {/* Header */}
@@ -63,7 +66,7 @@ export default async function DealerDetailPage({ params }: Props) {
               {LANG_LABELS[dealer.preferred_language] ?? dealer.preferred_language.toUpperCase()}
             </Badge>
             <Badge variant="secondary" className="font-mono text-xs">
-              Served by {dealer.served_by_warehouse_name}
+              {t('dealers.servedBy', { name: dealer.served_by_warehouse_name })}
             </Badge>
           </div>
         </div>
@@ -72,23 +75,23 @@ export default async function DealerDetailPage({ params }: Props) {
           <Button asChild variant="outline">
             <Link href={`/payments/new?dealer=${dealer.id}`}>
               <Plus className="mr-1.5 h-4 w-4" />
-              New payment
+              {t('dealers.newPayment')}
             </Link>
           </Button>
           <Button asChild variant="outline">
             <Link href={`/dealer-orders/new?dealer=${dealer.id}`}>
               <Plus className="mr-1.5 h-4 w-4" />
-              New order
+              {t('dealers.newOrder')}
             </Link>
           </Button>
           <Button asChild variant="outline">
             <Link href={`/messages/new?dealer=${dealer.id}`}>
               <Plus className="mr-1.5 h-4 w-4" />
-              New message
+              {t('dealers.newMessage')}
             </Link>
           </Button>
           <DraftMessageButton
-            label="Compose message"
+            label={t('dealers.composeMessage')}
             dealerId={dealer.id}
             draftInput={{
               messageType: 'custom',

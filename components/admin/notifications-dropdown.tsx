@@ -14,6 +14,8 @@ import {
   Receipt,
 } from 'lucide-react'
 import { markNotificationRead, markAllNotificationsRead } from '@/app/actions/notifications'
+import { useT } from '@/components/i18n/locale-provider'
+import type { TFunction } from '@/lib/i18n/translate'
 
 type Notification = {
   id: string
@@ -55,12 +57,12 @@ function EventIcon({ type }: { type: string }) {
   }
 }
 
-function timeAgo(iso: string): string {
+function timeAgo(iso: string, t: TFunction): string {
   const secs = Math.floor((Date.now() - new Date(iso).getTime()) / 1000)
-  if (secs < 60) return 'just now'
-  if (secs < 3600) return `${Math.floor(secs / 60)}m ago`
-  if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`
-  return `${Math.floor(secs / 86400)}d ago`
+  if (secs < 60) return t('time.justNow')
+  if (secs < 3600) return t('time.minutesAgo', { count: Math.floor(secs / 60) })
+  if (secs < 86400) return t('time.hoursAgo', { count: Math.floor(secs / 3600) })
+  return t('time.daysAgo', { count: Math.floor(secs / 86400) })
 }
 
 interface Props {
@@ -71,6 +73,7 @@ interface Props {
 
 export function NotificationsDropdown({ notifications, hasUnread, onClose }: Props) {
   const router = useRouter()
+  const t = useT()
   const [isPending, startTransition] = useTransition()
 
   function handleMarkAll() {
@@ -92,14 +95,14 @@ export function NotificationsDropdown({ notifications, hasUnread, onClose }: Pro
   return (
     <div className="flex max-h-[480px] flex-col">
       <div className="flex items-center justify-between border-b px-4 py-3">
-        <span className="text-sm font-semibold text-slate-900">Notifications</span>
+        <span className="text-sm font-semibold text-slate-900">{t('notifications.title')}</span>
         {hasUnread && (
           <button
             onClick={handleMarkAll}
             disabled={isPending}
             className="text-xs text-blue-600 hover:underline disabled:opacity-50"
           >
-            Mark all as read
+            {t('notifications.markAllRead')}
           </button>
         )}
       </div>
@@ -108,7 +111,7 @@ export function NotificationsDropdown({ notifications, hasUnread, onClose }: Pro
         {notifications.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-10 text-center">
             <Bell className="mb-2 h-8 w-8 text-slate-300" />
-            <p className="text-sm text-slate-500">No notifications yet</p>
+            <p className="text-sm text-slate-500">{t('notifications.empty')}</p>
           </div>
         ) : (
           <ul className="divide-y">
@@ -131,7 +134,7 @@ export function NotificationsDropdown({ notifications, hasUnread, onClose }: Pro
                     <p className="mt-0.5 text-xs text-slate-500 line-clamp-1">{n.description}</p>
                   )}
                 </div>
-                <span className="shrink-0 text-xs text-slate-400">{timeAgo(n.created_at)}</span>
+                <span className="shrink-0 text-xs text-slate-400">{timeAgo(n.created_at, t)}</span>
               </li>
             ))}
           </ul>

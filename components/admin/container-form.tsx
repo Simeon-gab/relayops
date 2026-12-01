@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/select'
 import { toast } from 'sonner'
 import { createContainer } from '@/app/actions/containers'
+import { useT } from '@/components/i18n/locale-provider'
 import type { ProductSummary } from '@/types/products'
 
 interface LineItem {
@@ -32,6 +33,7 @@ interface Props {
 
 export function ContainerForm({ products }: Props) {
   const router = useRouter()
+  const t = useT()
   const [isPending, startTransition] = useTransition()
   const [serverError, setServerError] = useState('')
   const [showPreArrival, setShowPreArrival] = useState(false)
@@ -80,17 +82,17 @@ export function ContainerForm({ products }: Props) {
     const errors: FieldErrors = {}
 
     if (!fields.container_number.trim()) {
-      errors.container_number = 'Container number is required.'
+      errors.container_number = t('containers.error.numberRequired')
     }
     if (!fields.arrived_at) {
-      errors.arrived_at = 'Arrival date is required.'
+      errors.arrived_at = t('containers.error.arrivalRequired')
     }
     if (items.length === 0) {
-      errors.items = 'At least one item is required.'
+      errors.items = t('containers.error.itemRequired')
     }
     items.forEach((item, i) => {
       if (!item.product_id) {
-        errors[`item_${i}_product`] = 'Select a product.'
+        errors[`item_${i}_product`] = t('containers.form.productRequired')
       }
     })
 
@@ -117,8 +119,8 @@ export function ContainerForm({ products }: Props) {
       })
 
       if (result.success) {
-        toast.success('Container recorded', {
-          description: `Container ${fields.container_number} added`,
+        toast.success(t('containers.form.recorded'), {
+          description: t('containers.form.recordedDetail', { number: fields.container_number }),
         })
         router.push(`/containers/${result.containerId}`)
       } else {
@@ -140,17 +142,17 @@ export function ContainerForm({ products }: Props) {
       {/* Core fields */}
       <section className="rounded-xl border bg-white p-6">
         <h2 className="mb-5 text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Container details
+          {t('containers.form.details')}
         </h2>
 
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="container_number">Container number *</Label>
+            <Label htmlFor="container_number">{t('containers.form.numberLabel')}</Label>
             <Input
               id="container_number"
               value={fields.container_number}
               onChange={(e) => setField('container_number', e.target.value)}
-              placeholder="e.g. TGHU8234567"
+              placeholder={t('containers.form.numberPlaceholder')}
               className="font-mono"
               disabled={isPending}
             />
@@ -160,7 +162,7 @@ export function ContainerForm({ products }: Props) {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="arrived_at">Arrival date *</Label>
+            <Label htmlFor="arrived_at">{t('containers.form.arrivalDateLabel')}</Label>
             <Input
               id="arrived_at"
               type="date"
@@ -175,12 +177,12 @@ export function ContainerForm({ products }: Props) {
         </div>
 
         <div className="mt-5 space-y-1.5">
-          <Label htmlFor="notes">Notes</Label>
+          <Label htmlFor="notes">{t('common.notes')}</Label>
           <Textarea
             id="notes"
             value={fields.notes}
             onChange={(e) => setField('notes', e.target.value)}
-            placeholder="Any additional notes about this container..."
+            placeholder={t('containers.form.notesPlaceholder')}
             rows={3}
             disabled={isPending}
           />
@@ -196,9 +198,9 @@ export function ContainerForm({ products }: Props) {
           disabled={isPending}
         >
           <span className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-            Shipping details
+            {t('containers.shippingDetails')}
             <span className="ml-2 font-normal normal-case text-slate-400">
-              (optional)
+              {t('containers.form.optional')}
             </span>
           </span>
           {showPreArrival ? (
@@ -212,40 +214,40 @@ export function ContainerForm({ products }: Props) {
           <div className="border-t px-6 pb-6 pt-5">
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="bill_of_lading">Bill of lading</Label>
+                <Label htmlFor="bill_of_lading">{t('containers.billOfLading')}</Label>
                 <Input
                   id="bill_of_lading"
                   value={fields.bill_of_lading}
                   onChange={(e) => setField('bill_of_lading', e.target.value)}
-                  placeholder="B/L number"
+                  placeholder={t('containers.form.billOfLadingPlaceholder')}
                   disabled={isPending}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="shipping_line">Shipping line</Label>
+                <Label htmlFor="shipping_line">{t('containers.shippingLine')}</Label>
                 <Input
                   id="shipping_line"
                   value={fields.shipping_line}
                   onChange={(e) => setField('shipping_line', e.target.value)}
-                  placeholder="e.g. COSCO, Maersk"
+                  placeholder={t('containers.form.shippingLinePlaceholder')}
                   disabled={isPending}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="origin_port">Origin port</Label>
+                <Label htmlFor="origin_port">{t('containers.originPort')}</Label>
                 <Input
                   id="origin_port"
                   value={fields.origin_port}
                   onChange={(e) => setField('origin_port', e.target.value)}
-                  placeholder="e.g. Guangzhou, Tianjin"
+                  placeholder={t('containers.form.originPortPlaceholder')}
                   disabled={isPending}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="expected_arrival_date">Expected arrival date</Label>
+                <Label htmlFor="expected_arrival_date">{t('containers.form.expectedArrivalDate')}</Label>
                 <Input
                   id="expected_arrival_date"
                   type="date"
@@ -263,10 +265,10 @@ export function ContainerForm({ products }: Props) {
       <section className="rounded-xl border bg-white p-6">
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-            Contents *
+            {t('containers.form.contentsRequired')}
           </h2>
           <span className="text-sm text-slate-500">
-            {totalUnits} unit{totalUnits !== 1 ? 's' : ''} total
+            {t('containers.form.unitsTotal', { count: totalUnits })}
           </span>
         </div>
 
@@ -284,7 +286,7 @@ export function ContainerForm({ products }: Props) {
                   disabled={isPending}
                 >
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select product…" />
+                    <SelectValue placeholder={t('containers.form.selectProduct')} />
                   </SelectTrigger>
                   <SelectContent>
                     {products.map((p) => (
@@ -339,7 +341,7 @@ export function ContainerForm({ products }: Props) {
           className="mt-4"
         >
           <Plus className="mr-1.5 h-4 w-4" />
-          Add product
+          {t('containers.form.addProduct')}
         </Button>
       </section>
 
@@ -351,10 +353,10 @@ export function ContainerForm({ products }: Props) {
           onClick={() => router.push('/containers')}
           disabled={isPending}
         >
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? 'Recording…' : 'Record container'}
+          {isPending ? t('containers.form.recording') : t('containers.record')}
         </Button>
       </div>
     </form>

@@ -4,8 +4,10 @@ import { useState, useEffect, useRef, useTransition } from 'react'
 import { Bell } from 'lucide-react'
 import { getUnreadCountAction, getRecentNotificationsAction } from '@/app/actions/notifications'
 import { NotificationsDropdown } from './notifications-dropdown'
+import { useT } from '@/components/i18n/locale-provider'
 
 export function NotificationsBell() {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [unread, setUnread] = useState(0)
   const [notifications, setNotifications] = useState<Awaited<ReturnType<typeof getRecentNotificationsAction>>>([])
@@ -54,7 +56,7 @@ export function NotificationsBell() {
       <button
         onClick={() => setOpen((v) => !v)}
         className="relative flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-subtle hover:text-foreground"
-        aria-label="Notifications"
+        aria-label={t('notifications.title')}
       >
         <Bell className="h-5 w-5" />
         {unread > 0 && (

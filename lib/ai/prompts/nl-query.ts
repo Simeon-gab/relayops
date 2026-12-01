@@ -119,8 +119,18 @@ Respond with valid JSON (no markdown, no code fences):
 If the question is ambiguous or cannot be answered with available data, set needs_clarification to true and sql/explanation/expected_columns/caveats to null.`
 }
 
-export function getNLQueryUserPrompt(question: string, date: string): string {
-  return `Today's date: ${date}
+/**
+ * `locale` only changes the language of the prose fields the admin reads.
+ * The SQL (and its column aliases) stays exactly as the rules above demand.
+ */
+export function getNLQueryUserPrompt(question: string, date: string, locale: string = 'en'): string {
+  const base = `Today's date: ${date}
 
 Question: ${question}`
+
+  if (locale !== 'zh') return base
+
+  return `${base}
+
+Reader's language: write the "explanation", "caveats" and "clarification_question" values in Simplified Chinese. Everything else is unchanged: the SQL, its column aliases, "expected_columns" and the JSON keys stay in English.`
 }

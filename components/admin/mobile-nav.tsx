@@ -12,9 +12,11 @@ import {
 } from '@/components/ui/sheet'
 import { NavLinks } from './nav-links'
 import type { StaffRole } from '@/lib/auth/roles'
+import { useT } from '@/components/i18n/locale-provider'
 
 export function MobileNav({ role }: { role: StaffRole }) {
   const [open, setOpen] = useState(false)
+  const t = useT()
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -23,7 +25,7 @@ export function MobileNav({ role }: { role: StaffRole }) {
           variant="ghost"
           size="icon"
           className="md:hidden"
-          aria-label="Open navigation"
+          aria-label={t('nav.open')}
         >
           <Menu className="h-5 w-5" />
         </Button>

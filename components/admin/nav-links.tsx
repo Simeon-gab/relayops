@@ -19,9 +19,11 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { StaffRole } from '@/lib/auth/roles'
+import { useT } from '@/components/i18n/locale-provider'
+import type { MessageKey } from '@/lib/i18n/messages'
 
 interface NavItem {
-  label: string
+  label: MessageKey
   href: string
   icon: LucideIcon
   roles: readonly StaffRole[]
@@ -38,18 +40,18 @@ const ALL: readonly StaffRole[] = ['md', 'manager', 'partner']
  * and no pricing.
  */
 const navItems: NavItem[] = [
-  { label: 'Dashboard',  href: '/dashboard',    icon: LayoutDashboard, roles: ALL },
-  { label: 'Containers', href: '/containers',   icon: Container,       roles: ['manager', 'partner'] },
-  { label: 'Orders',     href: '/dealer-orders', icon: ClipboardList,  roles: ['manager'] },
-  { label: 'Paste message', href: '/shipments/load', icon: ClipboardPaste, roles: ALL },
-  { label: 'Shipments',  href: '/shipments',    icon: Truck,           roles: ['manager', 'partner'] },
-  { label: 'Warehouses', href: '/warehouses',   icon: Warehouse,       roles: ['manager', 'partner'] },
-  { label: 'Products',   href: '/products',     icon: Bike,            roles: ['manager'] },
-  { label: 'Dealers',    href: '/dealers',      icon: Users,           roles: ['md', 'manager', 'partner'] },
-  { label: 'Payments',   href: '/payments',     icon: Receipt,         roles: ['md', 'manager'] },
-  { label: 'Receipts',   href: '/receipts',     icon: FileText,        roles: ['manager'] },
-  { label: 'Messages',   href: '/messages',     icon: MessageSquare,   roles: ['manager'] },
-  { label: 'Ask',        href: '/queries',      icon: Search,          roles: ALL },
+  { label: 'nav.dashboard',  href: '/dashboard',    icon: LayoutDashboard, roles: ALL },
+  { label: 'nav.containers', href: '/containers',   icon: Container,       roles: ['manager', 'partner'] },
+  { label: 'nav.orders',     href: '/dealer-orders', icon: ClipboardList,  roles: ['manager'] },
+  { label: 'nav.pasteMessage', href: '/shipments/load', icon: ClipboardPaste, roles: ALL },
+  { label: 'nav.shipments',  href: '/shipments',    icon: Truck,           roles: ['manager', 'partner'] },
+  { label: 'nav.warehouses', href: '/warehouses',   icon: Warehouse,       roles: ['manager', 'partner'] },
+  { label: 'nav.products',   href: '/products',     icon: Bike,            roles: ['manager'] },
+  { label: 'nav.dealers',    href: '/dealers',      icon: Users,           roles: ['md', 'manager', 'partner'] },
+  { label: 'nav.payments',   href: '/payments',     icon: Receipt,         roles: ['md', 'manager'] },
+  { label: 'nav.receipts',   href: '/receipts',     icon: FileText,        roles: ['manager'] },
+  { label: 'nav.messages',   href: '/messages',     icon: MessageSquare,   roles: ['manager'] },
+  { label: 'nav.ask',        href: '/queries',      icon: Search,          roles: ALL },
 ]
 
 export function navItemsForRole(role: StaffRole): NavItem[] {
@@ -63,6 +65,7 @@ interface NavLinksProps {
 
 export function NavLinks({ role, onNavigate }: NavLinksProps) {
   const pathname = usePathname()
+  const t = useT()
   const items = navItemsForRole(role)
   // The most specific match wins, so /shipments/load lights up "Paste message", not "Shipments".
   const activeHref = items
@@ -86,7 +89,7 @@ export function NavLinks({ role, onNavigate }: NavLinksProps) {
             )}
           >
             <Icon className="h-4 w-4 shrink-0" />
-            {label}
+            {t(label)}
           </Link>
         )
       })}

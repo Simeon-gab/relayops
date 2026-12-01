@@ -15,104 +15,32 @@ import type {
   DealerOrder,
   DealerOrderSummaryItem,
 } from '@/types/dealers'
+import { intlLocale, type Locale } from '@/lib/i18n/config'
+import type { TFunction } from '@/lib/i18n/translate'
+import { useLocale, useT } from '@/components/i18n/locale-provider'
 
 const LANG_LABELS: Record<string, string> = { en: 'EN', ha: 'HA', yo: 'YO', ig: 'IG' }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-NG', {
+function formatDateIn(iso: string, locale: Locale): string {
+  return new Date(iso).toLocaleDateString(intlLocale(locale), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   })
 }
 
-function timeAgo(iso: string): string {
+function timeAgo(iso: string, locale: Locale, t: TFunction): string {
   const diffMs = Date.now() - new Date(iso).getTime()
   const days = Math.floor(diffMs / (1000 * 60 * 60 * 24))
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Yesterday'
-  if (days < 30) return `${days}d ago`
-  return new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })
+  if (days === 0) return t('dealers.today')
+  if (days === 1) return t('dealers.yesterday')
+  if (days < 30) return t('time.daysAgo', { count: days })
+  return new Date(iso).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' })
 }
 
 function shortId(id: string): string {
   return id.slice(-8)
 }
-
-const shipmentColumns: Column<DealerShipment>[] = [
-  {
-    header: 'ID',
-    cell: (r) => (
-      <span className="font-mono text-xs text-slate-500">…{shortId(r.id)}</span>
-    ),
-  },
-  {
-    header: 'Status',
-    cell: (r) => <StatusBadge status={r.status} />,
-  },
-  {
-    header: 'Dispatched',
-    cell: (r) => (
-      <span className="text-slate-600">
-        {r.dispatched_at ? formatDate(r.dispatched_at) : '—'}
-      </span>
-    ),
-  },
-  {
-    header: 'Total',
-    className: 'text-right',
-    cell: (r) => (
-      <span className="tabular-nums">
-        {r.total_amount_naira != null ? formatNairaCurrency(r.total_amount_naira) : '—'}
-      </span>
-    ),
-  },
-  {
-    header: 'Paid',
-    className: 'text-right',
-    cell: (r) => (
-      <span className="tabular-nums">{formatNairaCurrency(r.amount_paid_naira)}</span>
-    ),
-  },
-  {
-    header: 'Items',
-    className: 'text-right',
-    cell: (r) => <span className="tabular-nums">{r.item_count}</span>,
-  },
-]
-
-const paymentColumns: Column<DealerPayment>[] = [
-  {
-    header: 'Date',
-    cell: (r) => (
-      <span className="text-slate-600">{formatDate(r.payment_date)}</span>
-    ),
-  },
-  {
-    header: 'Amount',
-    cell: (r) => (
-      <span className="tabular-nums font-semibold">
-        {formatNairaCurrency(r.amount_naira)}
-      </span>
-    ),
-  },
-  {
-    header: 'Reference',
-    cell: (r) => (
-      <span className="font-mono text-xs text-slate-500">
-        {r.payment_reference ?? '—'}
-      </span>
-    ),
-  },
-  {
-    header: 'Shipment',
-    cell: (r) => (
-      <span className="font-mono text-xs text-slate-500">
-        {r.shipment_id ? `…${shortId(r.shipment_id)}` : '—'}
-      </span>
-    ),
-  },
-]
 
 function formatOrderSummary(summary: DealerOrderSummaryItem[]): string {
   if (!summary.length) return '—'
@@ -122,16 +50,94 @@ function formatOrderSummary(summary: DealerOrderSummaryItem[]): string {
 
 export function DealerActivityTabs({ activity }: { activity: DealerActivity }) {
   const router = useRouter()
+  const t = useT()
+  const locale = useLocale()
+  const formatDate = (iso: string) => formatDateIn(iso, locale)
+
+  const shipmentColumns: Column<DealerShipment>[] = [
+  {
+    header: t('dealers.col.id'),
+    cell: (r) => (
+      <span className="font-mono text-xs text-slate-500">…{shortId(r.id)}</span>
+    ),
+  },
+  {
+    header: t('common.status'),
+    cell: (r) => <StatusBadge status={r.status} />,
+  },
+  {
+    header: t('dealers.col.dispatched'),
+    cell: (r) => (
+      <span className="text-slate-600">
+        {r.dispatched_at ? formatDate(r.dispatched_at) : '—'}
+      </span>
+    ),
+  },
+  {
+    header: t('dealers.col.total'),
+    className: 'text-right',
+    cell: (r) => (
+      <span className="tabular-nums">
+        {r.total_amount_naira != null ? formatNairaCurrency(r.total_amount_naira) : '—'}
+      </span>
+    ),
+  },
+  {
+    header: t('dealers.col.paid'),
+    className: 'text-right',
+    cell: (r) => (
+      <span className="tabular-nums">{formatNairaCurrency(r.amount_paid_naira)}</span>
+    ),
+  },
+  {
+    header: t('dealers.col.items'),
+    className: 'text-right',
+    cell: (r) => <span className="tabular-nums">{r.item_count}</span>,
+  },
+  ]
+
+  const paymentColumns: Column<DealerPayment>[] = [
+  {
+    header: t('common.date'),
+    cell: (r) => (
+      <span className="text-slate-600">{formatDate(r.payment_date)}</span>
+    ),
+  },
+  {
+    header: t('dealers.col.amount'),
+    cell: (r) => (
+      <span className="tabular-nums font-semibold">
+        {formatNairaCurrency(r.amount_naira)}
+      </span>
+    ),
+  },
+  {
+    header: t('dealers.col.reference'),
+    cell: (r) => (
+      <span className="font-mono text-xs text-slate-500">
+        {r.payment_reference ?? '—'}
+      </span>
+    ),
+  },
+  {
+    header: t('dealers.col.shipment'),
+    cell: (r) => (
+      <span className="font-mono text-xs text-slate-500">
+        {r.shipment_id ? `…${shortId(r.shipment_id)}` : '—'}
+      </span>
+    ),
+  },
+  ]
 
   const orderColumns: Column<DealerOrder>[] = [
     {
-      header: 'Date',
+      header: t('common.date'),
       cell: (r) => (
         <span className="text-slate-600">{formatDate(r.requested_at)}</span>
       ),
     },
     {
-      header: 'Products',
+      header: t('dealers.col.products'),
       cell: (r) => (
         <span className="font-mono text-xs text-slate-600">
           {formatOrderSummary(r.summary)}
@@ -139,11 +145,11 @@ export function DealerActivityTabs({ activity }: { activity: DealerActivity }) {
       ),
     },
     {
-      header: 'Status',
+      header: t('common.status'),
       cell: (r) => <StatusBadge status={r.status} />,
     },
     {
-      header: 'Items',
+      header: t('dealers.col.items'),
       className: 'text-right',
       cell: (r) => <span className="tabular-nums">{r.item_count}</span>,
     },
@@ -152,10 +158,10 @@ export function DealerActivityTabs({ activity }: { activity: DealerActivity }) {
   return (
     <Tabs defaultValue="orders">
       <TabsList className="mb-4">
-        <TabsTrigger value="orders">Orders</TabsTrigger>
-        <TabsTrigger value="shipments">Shipments</TabsTrigger>
-        <TabsTrigger value="payments">Payments</TabsTrigger>
-        <TabsTrigger value="messages">Messages</TabsTrigger>
+        <TabsTrigger value="orders">{t('dealers.tab.orders')}</TabsTrigger>
+        <TabsTrigger value="shipments">{t('dealers.tab.shipments')}</TabsTrigger>
+        <TabsTrigger value="payments">{t('dealers.tab.payments')}</TabsTrigger>
+        <TabsTrigger value="messages">{t('dealers.tab.messages')}</TabsTrigger>
       </TabsList>
 
       <TabsContent value="orders">
@@ -163,7 +169,7 @@ export function DealerActivityTabs({ activity }: { activity: DealerActivity }) {
           <DataTable
             columns={orderColumns}
             data={activity.orders}
-            emptyMessage="No orders yet."
+            emptyMessage={t('dealers.noOrders')}
             onRowClick={(r) => router.push(`/dealer-orders/${r.id}`)}
           />
         </div>
@@ -174,7 +180,7 @@ export function DealerActivityTabs({ activity }: { activity: DealerActivity }) {
           <DataTable
             columns={shipmentColumns}
             data={activity.shipments}
-            emptyMessage="No shipments yet."
+            emptyMessage={t('dealers.noShipments')}
           />
         </div>
       </TabsContent>
@@ -184,7 +190,7 @@ export function DealerActivityTabs({ activity }: { activity: DealerActivity }) {
           <DataTable
             columns={paymentColumns}
             data={activity.payments}
-            emptyMessage="No payments yet."
+            emptyMessage={t('dealers.noPayments')}
           />
         </div>
       </TabsContent>
@@ -193,7 +199,7 @@ export function DealerActivityTabs({ activity }: { activity: DealerActivity }) {
         <div className="overflow-hidden rounded-xl border bg-white">
           {activity.messages.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              No messages yet.
+              {t('dealers.noMessages')}
             </p>
           ) : (
             <ul className="divide-y">
@@ -218,7 +224,7 @@ export function DealerActivityTabs({ activity }: { activity: DealerActivity }) {
                           {m.parsed_intent.replace(/_/g, ' ')}
                         </Badge>
                       )}
-                      <span className="text-xs text-slate-400">{timeAgo(m.created_at)}</span>
+                      <span className="text-xs text-slate-400">{timeAgo(m.created_at, locale, t)}</span>
                     </div>
                     <p
                       className="mt-1 text-sm text-slate-700"

@@ -14,91 +14,93 @@ import {
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { updateShipmentStatus } from '@/app/actions/shipments'
+import { useLocale, useStatusLabel, useT } from '@/components/i18n/locale-provider'
+import type { MessageKey } from '@/lib/i18n/messages'
 
 type ShipmentStatus = 'pending' | 'dispatched' | 'in_transit' | 'delivered' | 'cancelled'
 
 interface ActionConfig {
-  label: string
+  labelKey: MessageKey
   toStatus: ShipmentStatus
   variant: 'default' | 'outline' | 'destructive'
   requiresNotes: boolean
-  confirmLabel: string
-  successMessage: string
+  confirmKey: MessageKey
+  successKey: MessageKey
 }
 
 const ACTIONS: Record<ShipmentStatus, ActionConfig[]> = {
   pending: [
     {
-      label: 'Dispatch',
+      labelKey: 'shipments.action.dispatch',
       toStatus: 'dispatched',
       variant: 'default',
       requiresNotes: false,
-      confirmLabel: 'Dispatch shipment',
-      successMessage: 'Shipment dispatched',
+      confirmKey: 'shipments.action.dispatchConfirm',
+      successKey: 'shipments.action.dispatchDone',
     },
     {
-      label: 'Cancel',
+      labelKey: 'common.cancel',
       toStatus: 'cancelled',
       variant: 'destructive',
       requiresNotes: true,
-      confirmLabel: 'Cancel shipment',
-      successMessage: 'Shipment cancelled',
+      confirmKey: 'shipments.action.cancelConfirm',
+      successKey: 'shipments.action.cancelDone',
     },
   ],
   dispatched: [
     {
-      label: 'Mark in transit',
+      labelKey: 'shipments.action.inTransit',
       toStatus: 'in_transit',
       variant: 'default',
       requiresNotes: false,
-      confirmLabel: 'Mark as in transit',
-      successMessage: 'Shipment marked as in transit',
+      confirmKey: 'shipments.action.inTransitConfirm',
+      successKey: 'shipments.action.inTransitDone',
     },
     {
-      label: 'Cancel',
+      labelKey: 'common.cancel',
       toStatus: 'cancelled',
       variant: 'destructive',
       requiresNotes: true,
-      confirmLabel: 'Cancel shipment',
-      successMessage: 'Shipment cancelled',
+      confirmKey: 'shipments.action.cancelConfirm',
+      successKey: 'shipments.action.cancelDone',
     },
   ],
   in_transit: [
     {
-      label: 'Mark delivered',
+      labelKey: 'shipments.action.delivered',
       toStatus: 'delivered',
       variant: 'default',
       requiresNotes: false,
-      confirmLabel: 'Mark as delivered',
-      successMessage: 'Shipment marked as delivered',
+      confirmKey: 'shipments.action.deliveredConfirm',
+      successKey: 'shipments.action.deliveredDone',
     },
     {
-      label: 'Cancel',
+      labelKey: 'common.cancel',
       toStatus: 'cancelled',
       variant: 'destructive',
       requiresNotes: true,
-      confirmLabel: 'Cancel shipment',
-      successMessage: 'Shipment cancelled',
+      confirmKey: 'shipments.action.cancelConfirm',
+      successKey: 'shipments.action.cancelDone',
     },
   ],
   delivered: [
     {
-      label: 'Revert to in transit',
+      labelKey: 'shipments.action.revert',
       toStatus: 'in_transit',
       variant: 'outline',
       requiresNotes: false,
-      confirmLabel: 'Revert to in transit',
-      successMessage: 'Shipment reverted to in transit',
+      confirmKey: 'shipments.action.revert',
+      successKey: 'shipments.action.revertDone',
     },
   ],
   cancelled: [
     {
-      label: 'Reopen as pending',
+      labelKey: 'shipments.action.reopen',
       toStatus: 'pending',
       variant: 'outline',
       requiresNotes: false,
-      confirmLabel: 'Reopen as pending',
-      successMessage: 'Shipment reopened as pending',
+      confirmKey: 'shipments.action.reopen',
+      successKey: 'shipments.action.reopenDone',
     },
   ],
 }
@@ -108,6 +110,9 @@ interface Props {
 }
 
 export function ShipmentStatusActions({ shipment }: Props) {
+  const t = useT()
+  const locale = useLocale()
+  const statusLabel = useStatusLabel()
   const [isPending, startTransition] = useTransition()
   const [activeAction, setActiveAction] = useState<ActionConfig | null>(null)
   const [notes, setNotes] = useState('')
@@ -131,7 +136,7 @@ export function ShipmentStatusActions({ shipment }: Props) {
   function handleConfirm() {
     if (!activeAction) return
     if (activeAction.requiresNotes && !notes.trim()) {
-      setNotesError('A reason is required.')
+      setNotesError(t('shipments.action.reasonRequired'))
       return
     }
 
@@ -143,21 +148,26 @@ export function ShipmentStatusActions({ shipment }: Props) {
       )
 
       if (result.success) {
-        let msg = activeAction.successMessage
+        let msg = t(activeAction.successKey)
         if (result.ordersAutoUpdated.length > 0) {
-          const n = result.ordersAutoUpdated.length
           const statuses = [...new Set(result.ordersAutoUpdated.map(o => o.newStatus))]
           const statusText =
             statuses.length === 1
-              ? statuses[0].replace(/_/g, ' ')
-              : 'fulfilled or partially fulfilled'
-          msg += `. ${n} order${n !== 1 ? 's' : ''} auto-updated to ${statusText}.`
+              ? locale === 'en'
+                ? statuses[0].replace(/_/g, ' ')
+                : statusLabel(statuses[0])
+              : t('shipments.action.fulfilledOrPartial')
+          msg = t('shipments.action.doneWithOrders', {
+            message: msg,
+            count: result.ordersAutoUpdated.length,
+            status: statusText,
+          })
         }
         toast.success(msg)
         setActiveAction(null)
         setNotes('')
       } else {
-        toast.error(`Could not update: ${result.error}`)
+        toast.error(t('shipments.action.couldNotUpdate', { error: result.error }))
         setActiveAction(null)
       }
     })
@@ -176,7 +186,7 @@ export function ShipmentStatusActions({ shipment }: Props) {
             onClick={() => openDialog(action)}
             disabled={isPending}
           >
-            {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : action.label}
+            {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t(action.labelKey)}
           </Button>
         ))}
       </div>
@@ -184,16 +194,16 @@ export function ShipmentStatusActions({ shipment }: Props) {
       <Dialog open={activeAction !== null} onOpenChange={(open) => { if (!open) closeDialog() }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{activeAction?.confirmLabel}</DialogTitle>
+            <DialogTitle>{activeAction ? t(activeAction.confirmKey) : null}</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-1.5 py-2">
             <Label htmlFor="shipment-notes">
-              Notes
+              {t('common.notes')}
               {activeAction?.requiresNotes ? (
                 <span className="ml-0.5 text-red-500">*</span>
               ) : (
-                <span className="ml-1 font-normal text-slate-400">(optional)</span>
+                <span className="ml-1 font-normal text-slate-400">{t('shipments.action.optional')}</span>
               )}
             </Label>
             <Textarea
@@ -203,7 +213,7 @@ export function ShipmentStatusActions({ shipment }: Props) {
                 setNotes(e.target.value)
                 if (notesError) setNotesError('')
               }}
-              placeholder="Add a note about this status change…"
+              placeholder={t('shipments.action.notesPlaceholder')}
               rows={3}
               disabled={isPending}
             />
@@ -214,7 +224,7 @@ export function ShipmentStatusActions({ shipment }: Props) {
 
           <DialogFooter>
             <Button variant="outline" onClick={closeDialog} disabled={isPending}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant={activeAction?.variant === 'destructive' ? 'destructive' : 'default'}
@@ -224,10 +234,10 @@ export function ShipmentStatusActions({ shipment }: Props) {
               {isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Processing…
+                  {t('shipments.action.processing')}
                 </>
               ) : (
-                activeAction?.confirmLabel
+                activeAction && t(activeAction.confirmKey)
               )}
             </Button>
           </DialogFooter>

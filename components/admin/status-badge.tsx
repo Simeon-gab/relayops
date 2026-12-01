@@ -1,4 +1,7 @@
+'use client'
+
 import { cn } from '@/lib/utils'
+import { useStatusLabel } from '@/components/i18n/locale-provider'
 
 type StatusConfig = {
   dot: string
@@ -38,15 +41,6 @@ const statusConfig: Record<string, StatusConfig> = {
   failed:    { dot: 'bg-status-danger', bg: 'bg-red-50', text: 'text-red-700' },
 }
 
-const statusLabels: Record<string, string> = {
-  in_transit:          'In transit',
-  pending_allocation:  'Pending allocation',
-  partially_fulfilled: 'Part. fulfilled',
-  pending_review:      'Pending review',
-  partially_paid:      'Part. paid',
-  needs_review:        'Needs review',
-}
-
 interface StatusBadgeProps {
   status: string
   className?: string
@@ -54,7 +48,8 @@ interface StatusBadgeProps {
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
   const config = statusConfig[status] ?? { dot: 'bg-muted-foreground/40', bg: 'bg-muted', text: 'text-muted-foreground' }
-  const label = statusLabels[status] ?? status.replace(/_/g, ' ')
+  // Labels live in lib/i18n/messages/common.ts under `status.<value>`.
+  const label = useStatusLabel()(status)
 
   return (
     <span

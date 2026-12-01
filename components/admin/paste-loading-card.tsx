@@ -1,11 +1,13 @@
 import Link from 'next/link'
 import { ArrowRight, ClipboardPaste } from 'lucide-react'
+import { getT } from '@/lib/i18n/server'
 
 /**
  * Home-page shortcut to the loading-message page. Loading trucks is the most
  * frequent thing that happens in a day, so it sits one tap from the dashboard.
  */
-export function PasteLoadingCard({ className = '' }: { className?: string }) {
+export async function PasteLoadingCard({ className = '' }: { className?: string }) {
+  const t = await getT()
   return (
     <Link
       href="/shipments/load"
@@ -15,9 +17,9 @@ export function PasteLoadingCard({ className = '' }: { className?: string }) {
         <ClipboardPaste className="h-5 w-5" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-heading">Loading today?</p>
+        <p className="font-semibold text-heading">{t('pasteCard.title')}</p>
         <p className="text-sm text-muted-foreground">
-          Paste the WhatsApp loading message. It gets arranged for you to check and confirm.
+          {t('pasteCard.body')}
         </p>
       </div>
       <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />

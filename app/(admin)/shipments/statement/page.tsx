@@ -4,6 +4,8 @@ import { ArrowLeft } from 'lucide-react'
 import { PrintButton } from '@/components/admin/print-button'
 import { getLoadingStatement } from '@/lib/db/loading-statement'
 import { formatQty } from '@/lib/utils/format'
+import { getLocale } from '@/lib/i18n/server'
+import { createT } from '@/lib/i18n/translate'
 
 type Props = {
   searchParams: Promise<{ ids?: string | string[] }>
@@ -16,23 +18,23 @@ const BRAND = 'HUNGKEE MOTORCYCLE'
 const NAVY = '#14283c'
 const RED = '#b3202a'
 
-const longDate = (day: string) =>
-  new Date(`${day}T12:00:00+01:00`).toLocaleDateString('en-GB', {
+// English keeps the en-GB day-month order the statement has always printed in.
+const dateLocale = (locale: string) => (locale === 'zh' ? 'zh-CN' : 'en-GB')
+
+const longDate = (day: string, locale: string) =>
+  new Date(`${day}T12:00:00+01:00`).toLocaleDateString(dateLocale(locale), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     timeZone: 'Africa/Lagos',
   })
 
-const shortDate = (day: string) =>
-  new Date(`${day}T12:00:00+01:00`).toLocaleDateString('en-GB', {
+const shortDate = (day: string, locale: string) =>
+  new Date(`${day}T12:00:00+01:00`).toLocaleDateString(dateLocale(locale), {
     day: 'numeric',
     month: 'short',
     timeZone: 'Africa/Lagos',
   })
-
-const listOf = (parts: string[]) =>
-  parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
@@ -58,6 +60,9 @@ export default async function LoadingStatementPage({ searchParams }: Props) {
   const statement = await getLoadingStatement(idList)
   if (!statement) notFound()
 
+  const locale = await getLocale()
+  const t = createT(locale)
+
   const { lines, allTransload, anyTransload, balance } = statement
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' })
 
@@ -67,17 +72,30 @@ export default async function LoadingStatementPage({ searchParams }: Props) {
   const sameUnit = new Set(lines.map((l) => l.unit_label)).size === 1
   const total = lines.reduce((sum, l) => sum + l.quantity, 0)
 
-  const word = allTransload ? 'Transloading' : 'Dispatch'
-  const verb = allTransload ? 'transloaded' : 'dispatched'
-  const title = `Warehouse ${word} Statement`
+  const title = t(allTransload ? 'shipments.statement.titleTransload' : 'shipments.statement.titleDispatch')
   const statementDate = dates.length === 1 ? dates[0] : today
 
   // One sentence per destination: "154 F1 (Motobi) units and 2 City 125 units transloaded to Kabiru / Kano."
   const sentences = destinations.map((dest) => {
     const parts = lines
       .filter((l) => l.destination === dest)
-      .map((l) => `${formatQty(l.quantity, l.unit_label)} of ${l.description}${l.color ? ` (${l.color})` : ''}`)
-    return `${listOf(parts)} ${verb} to ${dest}.`
+      .map((l) => {
+        const quantity = formatQty(l.quantity, l.unit_label, locale)
+        return l.color
+          ? t('shipments.statement.linePartColor', { quantity, description: l.description, color: l.color })
+          : t('shipments.statement.linePart', { quantity, description: l.description })
+      })
+    const items =
+      parts.length <= 1
+        ? parts.join('')
+        : t('shipments.statement.listAnd', {
+            head: parts.slice(0, -1).join(t('shipments.statement.listSeparator')),
+            last: parts[parts.length - 1],
+          })
+    return t(allTransload ? 'shipments.statement.sentenceTransload' : 'shipments.statement.sentenceDispatch', {
+      items,
+      destination: dest,
+    })
   })
 
   return (
@@ -85,7 +103,7 @@ export default async function LoadingStatementPage({ searchParams }: Props) {
       <div className="mx-auto mb-6 flex max-w-3xl flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href="/shipments" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900">
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to shipments
+          {t('shipments.backToShipments')}
         </Link>
         <PrintButton />
       </div>
@@ -103,50 +121,64 @@ export default async function LoadingStatementPage({ searchParams }: Props) {
           <h1 className="font-serif text-3xl" style={{ color: NAVY }}>{title}</h1>
           <p className="mt-1 text-sm text-slate-500">
             {allTransload
-              ? 'Record of goods transloaded and dispatched to destination.'
-              : 'Record of goods loaded from the warehouse and dispatched to destination.'}
+              ? t('shipments.statement.introTransload')
+              : t('shipments.statement.introDispatch')}
           </p>
         </div>
 
         <div className="mt-6 grid grid-cols-3 gap-4 border-y border-slate-200 py-3">
-          <Meta label="Statement date" value={longDate(statementDate)} />
+          <Meta label={t('shipments.statement.statementDate')} value={longDate(statementDate, locale)} />
           <Meta
-            label="Transaction"
+            label={t('shipments.statement.transaction')}
             value={
               dates.length === 1
-                ? `${word} of ${shortDate(dates[0])}`
-                : `${word}, ${shortDate(dates[0])} – ${shortDate(dates[dates.length - 1])}`
+                ? t(allTransload ? 'shipments.statement.transloadOf' : 'shipments.statement.dispatchOf', {
+                    date: shortDate(dates[0], locale),
+                  })
+                : t(allTransload ? 'shipments.statement.transloadRange' : 'shipments.statement.dispatchRange', {
+                    from: shortDate(dates[0], locale),
+                    to: shortDate(dates[dates.length - 1], locale),
+                  })
             }
           />
-          <Meta label="Destination" value={destinations.length === 1 ? destinations[0] : `${destinations.length} destinations`} />
+          <Meta
+            label={t('common.destination')}
+            value={
+              destinations.length === 1
+                ? destinations[0]
+                : t('shipments.statement.destinationCount', { count: destinations.length })
+            }
+          />
         </div>
 
-        <SectionTitle>{word} details</SectionTitle>
+        <SectionTitle>
+          {t(allTransload ? 'shipments.statement.detailsTransload' : 'shipments.statement.detailsDispatch')}
+        </SectionTitle>
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="text-left text-[10px] uppercase tracking-wide text-white" style={{ backgroundColor: NAVY }}>
-              {showDates && <th className="px-3 py-2.5 font-semibold">Date</th>}
-              <th className="px-3 py-2.5 font-semibold">Description</th>
-              <th className="px-3 py-2.5 font-semibold">Quantity</th>
-              <th className="px-3 py-2.5 font-semibold">Destination</th>
+              {showDates && <th className="px-3 py-2.5 font-semibold">{t('common.date')}</th>}
+              <th className="px-3 py-2.5 font-semibold">{t('shipments.statement.description')}</th>
+              <th className="px-3 py-2.5 font-semibold">{t('common.quantity')}</th>
+              <th className="px-3 py-2.5 font-semibold">{t('common.destination')}</th>
             </tr>
           </thead>
           <tbody>
             {lines.map((l, i) => (
               <tr key={i} className="border-b border-slate-200">
-                {showDates && <td className="px-3 py-3">{shortDate(l.date)}</td>}
+                {showDates && <td className="px-3 py-3">{shortDate(l.date, locale)}</td>}
                 <td className="px-3 py-3">
                   {l.description}
                   {l.color ? ` — ${l.color}` : ''}
                 </td>
-                <td className="px-3 py-3 font-semibold tabular-nums">{formatQty(l.quantity, l.unit_label)}</td>
+                <td className="px-3 py-3 font-semibold tabular-nums">{formatQty(l.quantity, l.unit_label, locale)}</td>
                 <td className="px-3 py-3">{l.destination}</td>
               </tr>
             ))}
             {lines.length > 1 && sameUnit && (
               <tr className="bg-slate-100 font-semibold">
-                <td className="px-3 py-3 uppercase" colSpan={showDates ? 2 : 1}>Total</td>
-                <td className="px-3 py-3 tabular-nums">{formatQty(total, lines[0].unit_label)}</td>
+                <td className="px-3 py-3 uppercase" colSpan={showDates ? 2 : 1}>{t('shipments.statement.total')}</td>
+                <td className="px-3 py-3 tabular-nums">{formatQty(total, lines[0].unit_label, locale)}</td>
                 <td />
               </tr>
             )}
@@ -155,48 +187,54 @@ export default async function LoadingStatementPage({ searchParams }: Props) {
 
         {balance.length > 0 && (
           <>
-            <SectionTitle>Warehouse balance — {longDate(today)}</SectionTitle>
+            <SectionTitle>{t('shipments.statement.balanceTitle', { date: longDate(today, locale) })}</SectionTitle>
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="text-left text-[10px] uppercase tracking-wide text-white" style={{ backgroundColor: NAVY }}>
-                  <th className="px-3 py-2.5 font-semibold">Item</th>
-                  <th className="px-3 py-2.5 font-semibold">Balance</th>
+                  <th className="px-3 py-2.5 font-semibold">{t('shipments.statement.item')}</th>
+                  <th className="px-3 py-2.5 font-semibold">{t('shipments.statement.balance')}</th>
                 </tr>
               </thead>
               <tbody>
                 {balance.map((b) => (
                   <tr key={b.display_name} className="border-b border-slate-200">
                     <td className="px-3 py-3">{b.display_name}</td>
-                    <td className="px-3 py-3 font-semibold tabular-nums">{formatQty(b.quantity, b.unit_label)}</td>
+                    <td className="px-3 py-3 font-semibold tabular-nums">{formatQty(b.quantity, b.unit_label, locale)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             <p className="mt-2 text-xs text-slate-500">
-              {statement.warehouse_name} stock on record on the day this statement was printed.
+              {t('shipments.statement.balanceNote', { warehouse: statement.warehouse_name })}
             </p>
           </>
         )}
 
-        <SectionTitle>Notes</SectionTitle>
+        <SectionTitle>{t('common.notes')}</SectionTitle>
         <div className="space-y-1 text-sm">
           {sentences.map((s, i) => (
             <p key={i}>
-              {i === 0 && <span className="font-semibold">{word}. </span>}
+              {i === 0 && (
+                <span className="font-semibold">
+                  {t(allTransload ? 'shipments.statement.leadTransload' : 'shipments.statement.leadDispatch')}
+                </span>
+              )}
               {s}
             </p>
           ))}
           {allTransload && (
-            <p className="text-slate-600">Moved truck-to-truck — these goods did not enter the warehouse.</p>
+            <p className="text-slate-600">{t('shipments.statement.allTransloadNote')}</p>
           )}
           {anyTransload && !allTransload && (
-            <p className="text-slate-600">Some of these loads were moved truck-to-truck and did not enter the warehouse.</p>
+            <p className="text-slate-600">{t('shipments.statement.someTransloadNote')}</p>
           )}
         </div>
 
         <p className="mt-6 border-l-4 border-t border-t-slate-200 pl-2 pt-3 text-xs text-slate-600" style={{ borderLeftColor: RED }}>
-          <span className="font-semibold">Record copy.</span> Soft copy kept as evidence of goods {verb} on the date
-          {dates.length === 1 ? '' : 's'} stated.
+          <span className="font-semibold">{t('shipments.statement.recordCopy')}</span>{' '}
+          {t(allTransload ? 'shipments.statement.recordTransload' : 'shipments.statement.recordDispatch', {
+            count: dates.length,
+          })}
         </p>
       </article>
     </div>

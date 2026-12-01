@@ -3,9 +3,11 @@
 import { useTransition } from 'react'
 import { signOut } from '@/app/actions/auth'
 import { Button } from '@/components/ui/button'
+import { useT } from '@/components/i18n/locale-provider'
 
 export function SignOutButton() {
   const [pending, startTransition] = useTransition()
+  const t = useT()
 
   return (
     <Button
@@ -14,7 +16,7 @@ export function SignOutButton() {
       disabled={pending}
       onClick={() => startTransition(() => signOut())}
     >
-      {pending ? 'Signing out…' : 'Sign out'}
+      {pending ? t('header.signingOut') : t('header.signOut')}
     </Button>
   )
 }

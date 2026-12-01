@@ -5,19 +5,15 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ShipmentStatusCounts } from '@/types/shipments'
+import { useStatusLabel, useT } from '@/components/i18n/locale-provider'
 
-const STATUS_PILLS = [
-  { label: 'All', value: '' },
-  { label: 'Pending', value: 'pending' },
-  { label: 'Dispatched', value: 'dispatched' },
-  { label: 'In transit', value: 'in_transit' },
-  { label: 'Delivered', value: 'delivered' },
-] as const
+// '' is the "All" pill; the rest are labelled from the shared status table.
+const STATUS_PILLS = ['', 'pending', 'dispatched', 'in_transit', 'delivered'] as const
 
 const TYPE_OPTIONS = [
-  { label: 'All', value: '' },
-  { label: 'Dealer', value: 'dealer' },
-  { label: 'Transfer', value: 'transfer' },
+  { labelKey: 'common.all', value: '' },
+  { labelKey: 'common.dealer', value: 'dealer' },
+  { labelKey: 'shipments.type.transfer', value: 'transfer' },
 ] as const
 
 interface Props {
@@ -26,6 +22,8 @@ interface Props {
 
 export function ShipmentFilterBar({ counts }: Props) {
   const router = useRouter()
+  const t = useT()
+  const statusLabel = useStatusLabel()
   const searchParams = useSearchParams()
   const [, startTransition] = useTransition()
   const [searchValue, setSearchValue] = useState(searchParams.get('search') ?? '')
@@ -65,7 +63,8 @@ export function ShipmentFilterBar({ counts }: Props) {
     <div className="space-y-3">
       {/* Status pills */}
       <div className="flex flex-wrap gap-2">
-        {STATUS_PILLS.map(({ label, value }) => {
+        {STATUS_PILLS.map((value) => {
+          const label = value === '' ? t('common.all') : statusLabel(value)
           const active = currentStatus === value
           const count = countFor(value)
           return (
@@ -97,7 +96,7 @@ export function ShipmentFilterBar({ counts }: Props) {
       <div className="flex flex-wrap items-center gap-3">
         {/* Type segment */}
         <div className="flex overflow-hidden rounded-lg border bg-white">
-          {TYPE_OPTIONS.map(({ label, value }) => (
+          {TYPE_OPTIONS.map(({ labelKey, value }) => (
             <button
               key={value}
               onClick={() => pushParams({ type: value })}
@@ -108,7 +107,7 @@ export function ShipmentFilterBar({ counts }: Props) {
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               )}
             >
-              {label}
+              {t(labelKey)}
             </button>
           ))}
         </div>
@@ -118,7 +117,7 @@ export function ShipmentFilterBar({ counts }: Props) {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Search dealer or ID…"
+            placeholder={t('shipments.searchPlaceholder')}
             value={searchValue}
             onChange={(e) => handleSearch(e.target.value)}
             className="w-full rounded-lg border bg-white py-1.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200"

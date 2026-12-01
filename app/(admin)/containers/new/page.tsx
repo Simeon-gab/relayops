@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { PageHeader } from '@/components/admin/page-header'
 import { ContainerForm } from '@/components/admin/container-form'
+import { getT } from '@/lib/i18n/server'
 import type { ProductSummary } from '@/types/products'
 
 type RawProduct = {
@@ -46,12 +47,13 @@ async function getActiveProducts(): Promise<ProductSummary[]> {
 
 export default async function NewContainerPage() {
   const products = await getActiveProducts()
+  const t = await getT()
 
   return (
     <div className="px-6 py-10">
       <PageHeader
-        title="Record container"
-        subtitle="Log a new container arrival and update Lagos stock levels."
+        title={t('containers.record')}
+        subtitle={t('containers.new.subtitle')}
       />
       <ContainerForm products={products} />
     </div>

@@ -4,16 +4,20 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { getWarehouses } from '@/lib/db/warehouses'
 import { formatQty } from '@/lib/utils/format'
+import { getLocale } from '@/lib/i18n/server'
+import { createT } from '@/lib/i18n/translate'
 
 export default async function WarehousesPage() {
   const warehouses = await getWarehouses()
+  const locale = await getLocale()
+  const t = createT(locale)
 
   return (
     <div className="px-6 py-10">
       <div className="mb-8">
-        <h1 className="text-2xl font-semibold text-slate-900">Warehouses</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">{t('warehouses.title')}</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Lagos is the import base and the only stock we hold. Partner warehouses show what we delivered to them.
+          {t('warehouses.subtitle')}
         </p>
       </div>
 
@@ -28,10 +32,14 @@ export default async function WarehousesPage() {
                       {wh.name}
                     </h2>
                     {wh.is_import_base && (
-                      <Badge variant="secondary">Import base</Badge>
+                      <Badge variant="secondary">{t('warehouses.importBase')}</Badge>
                     )}
                     {wh.partner_dealer_id && (
-                      <Badge variant="outline">{wh.partner_dealer_name ?? 'Partner'}&apos;s warehouse</Badge>
+                      <Badge variant="outline">
+                        {t('warehouses.partnerBadge', {
+                          name: wh.partner_dealer_name ?? t('warehouses.partnerFallback'),
+                        })}
+                      </Badge>
                     )}
                   </div>
                   <p className="mt-0.5 text-sm text-muted-foreground">
@@ -44,30 +52,33 @@ export default async function WarehousesPage() {
                     <p className="text-2xl font-semibold tabular-nums">
                       {wh.total_units}
                     </p>
-                    <p className="text-xs text-muted-foreground">motorcycles in stock</p>
+                    <p className="text-xs text-muted-foreground">{t('warehouses.motorcyclesInStock')}</p>
                   </div>
                 )}
               </div>
 
               {!wh.partner_dealer_id && wh.spare_part_lines.length > 0 && (
                 <p className="mt-3 text-sm text-slate-600">
-                  Spare parts:{' '}
-                  {wh.spare_part_lines
-                    .map((p) => `${formatQty(p.quantity, p.unit_label)} ${p.display_name.toLowerCase()}`)
-                    .join(' · ')}
+                  {t('warehouses.sparePartsLine', {
+                    list: wh.spare_part_lines
+                      .map((p) => `${formatQty(p.quantity, p.unit_label, locale)} ${p.display_name.toLowerCase()}`)
+                      .join(' · '),
+                  })}
                 </p>
               )}
 
               {wh.partner_dealer_id && (
                 <p className="mt-3 text-sm text-slate-600">
-                  Owned by {wh.partner_dealer_name ?? 'a partner'} — not counted in our stock.
+                  {t('warehouses.ownedByNote', {
+                    name: wh.partner_dealer_name ?? t('warehouses.aPartner'),
+                  })}
                 </p>
               )}
 
               <div className="mt-5">
                 <Button asChild variant="outline" size="sm">
                   <Link href={`/warehouses/${wh.id}`}>
-                    {wh.partner_dealer_id ? 'View deliveries' : 'View stock detail'}
+                    {wh.partner_dealer_id ? t('warehouses.viewDeliveries') : t('warehouses.viewStockDetail')}
                   </Link>
                 </Button>
               </div>

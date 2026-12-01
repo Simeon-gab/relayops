@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import type { AiProposal, ProposalKind } from '@/lib/db/ai-proposals'
 import { timeAgo } from '@/lib/utils/format'
+import { getLocale } from '@/lib/i18n/server'
+import { createT } from '@/lib/i18n/translate'
+import type { MessageKey } from '@/lib/i18n/messages'
 
 /**
  * The one interactive block on the MD and partner dashboards.
@@ -11,15 +14,15 @@ import { timeAgo } from '@/lib/utils/format'
  * of thing, rather than duplicating each review UI inline.
  */
 
-const KIND_LABEL: Record<ProposalKind, string> = {
-  container_allocation: 'Container to allocate',
-  order_from_message:   'Order from message',
-  payment_from_receipt: 'Payment to confirm',
-  dispatch_message:     'Message to send',
-  next_container_load:  'Next container',
-  stock_alert:          'Running low',
-  overdue_alert:        'Not confirmed',
-  credit_alert:         'Over credit limit',
+const KIND_LABEL: Record<ProposalKind, MessageKey> = {
+  container_allocation: 'queue.kind.container_allocation',
+  order_from_message:   'queue.kind.order_from_message',
+  payment_from_receipt: 'queue.kind.payment_from_receipt',
+  dispatch_message:     'queue.kind.dispatch_message',
+  next_container_load:  'queue.kind.next_container_load',
+  stock_alert:          'queue.kind.stock_alert',
+  overdue_alert:        'queue.kind.overdue_alert',
+  credit_alert:         'queue.kind.credit_alert',
 }
 
 const KIND_TONE: Record<ProposalKind, string> = {
@@ -67,16 +70,15 @@ interface Props {
   emptyMessage?: string
 }
 
-export function DecisionQueue({
-  proposals,
-  title = 'Needs your decision',
-  emptyMessage = 'Nothing waiting on you.',
-}: Props) {
+export async function DecisionQueue({ proposals, title, emptyMessage }: Props) {
+  const locale = await getLocale()
+  const t = createT(locale)
+
   if (proposals.length === 0) {
     return (
       <div className="mb-6 flex items-center gap-3 rounded-xl border border-border bg-card px-5 py-4">
         <CheckCircle2 className="h-4 w-4 shrink-0 text-status-success" />
-        <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+        <p className="text-sm text-muted-foreground">{emptyMessage ?? t('queue.empty')}</p>
       </div>
     )
   }
@@ -84,7 +86,7 @@ export function DecisionQueue({
   return (
     <div className="mb-6 overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-subtle px-5 py-3">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        <h2 className="text-sm font-semibold text-foreground">{title ?? t('queue.title')}</h2>
         <span className="rounded-full bg-brand-deep px-2 py-0.5 text-xs font-medium text-white">
           {proposals.length}
         </span>
@@ -101,14 +103,14 @@ export function DecisionQueue({
                 <span
                   className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${KIND_TONE[p.kind]}`}
                 >
-                  {KIND_LABEL[p.kind]}
+                  {t(KIND_LABEL[p.kind])}
                 </span>
                 {p.confidence !== null && (
                   <span className="text-xs text-muted-foreground">
-                    {Math.round(p.confidence * 100)}% sure
+                    {t('queue.sure', { percent: Math.round(p.confidence * 100) })}
                   </span>
                 )}
-                <span className="text-xs text-muted-foreground">{timeAgo(p.created_at)}</span>
+                <span className="text-xs text-muted-foreground">{timeAgo(p.created_at, locale)}</span>
               </div>
               <p className="mt-1.5 text-sm text-foreground">{p.summary}</p>
             </div>
@@ -117,7 +119,7 @@ export function DecisionQueue({
               href={reviewHref(p)}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-subtle"
             >
-              Review
+              {t('common.review')}
               <ArrowRight className="h-3 w-3" />
             </Link>
           </li>

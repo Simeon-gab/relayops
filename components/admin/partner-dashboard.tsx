@@ -13,6 +13,9 @@ import type { PartnerView } from '@/lib/db/partner-view'
 import { arrivingSoon } from '@/lib/db/partner-view'
 import type { AiProposal } from '@/lib/db/ai-proposals'
 import { DecisionQueue } from './decision-queue'
+import { getT } from '@/lib/i18n/server'
+import type { TFunction } from '@/lib/i18n/translate'
+import type { MessageKey } from '@/lib/i18n/messages'
 
 /**
  * The business partner's screen.
@@ -32,17 +35,17 @@ interface Props {
   displayName: string | null
 }
 
-const STAGE: Record<string, { label: string; className: string }> = {
+const STAGE: Record<string, { label: MessageKey; className: string }> = {
   pending_allocation: {
-    label: 'Awaiting allocation',
+    label: 'partner.stage.pending_allocation',
     className: 'bg-amber-50 text-amber-700 border-amber-200',
   },
   allocated: {
-    label: 'Allocated',
+    label: 'partner.stage.allocated',
     className: 'bg-blue-50 text-blue-700 border-blue-200',
   },
   completed: {
-    label: 'Complete',
+    label: 'partner.stage.completed',
     className: 'bg-green-50 text-green-700 border-green-200',
   },
 }
@@ -55,17 +58,24 @@ function clock(timeZone: string): string {
   }).format(new Date())
 }
 
-function arrivalText(c: PartnerView['pipeline'][number]): string {
+function arrivalText(c: PartnerView['pipeline'][number], t: TFunction): string {
   if (c.arrived_at) {
     const d = c.days_from_arrival
-    const landed = d === 0 ? 'landed today' : d === 1 ? 'landed yesterday' : `landed ${d}d ago`
-    if (c.slip_days !== null && c.slip_days > 0) return `${landed} · ${c.slip_days}d late`
-    if (c.slip_days !== null && c.slip_days < 0) return `${landed} · ${Math.abs(c.slip_days)}d early`
+    const landed =
+      d === 0
+        ? t('partner.landedToday')
+        : d === 1
+          ? t('partner.landedYesterday')
+          : t('partner.landedDaysAgo', { count: d ?? 0 })
+    if (c.slip_days !== null && c.slip_days > 0)
+      return `${landed} · ${t('partner.daysLate', { count: c.slip_days })}`
+    if (c.slip_days !== null && c.slip_days < 0)
+      return `${landed} · ${t('partner.daysEarly', { count: Math.abs(c.slip_days) })}`
     return landed
   }
-  if (c.days_from_arrival === null) return 'no arrival date'
+  if (c.days_from_arrival === null) return t('partner.noArrivalDate')
   const days = Math.abs(c.days_from_arrival)
-  return days === 0 ? 'due today' : `due in ${days}d`
+  return days === 0 ? t('partner.dueToday') : t('partner.dueInDays', { count: days })
 }
 
 function Stat({
@@ -91,7 +101,8 @@ function Stat({
   )
 }
 
-export function PartnerDashboard({ view, proposals, displayName }: Props) {
+export async function PartnerDashboard({ view, proposals, displayName }: Props) {
+  const t = await getT()
   const name = displayName?.split(' ')[0]
   const incoming = arrivingSoon(view.pipeline)
   // Motorcycles in our own warehouse; Kano is Mr Kabiru's and cartons of parts aren't bikes.
@@ -105,20 +116,22 @@ export function PartnerDashboard({ view, proposals, displayName }: Props) {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[28px] font-bold tracking-tight text-heading">
-            Operations{name ? `, ${name}` : ''}
+            {name ? t('partner.titleNamed', { name }) : t('partner.title')}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Container to dealer — the whole chain.
+            {t('partner.subtitle')}
           </p>
         </div>
         <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
           <Clock className="h-3.5 w-3.5" />
           <span>
-            <span className="font-medium text-foreground">{clock('Asia/Shanghai')}</span> China
+            <span className="font-medium text-foreground">{clock('Asia/Shanghai')}</span>{' '}
+            {t('place.china')}
           </span>
           <span className="h-3 w-px bg-border" />
           <span>
-            <span className="font-medium text-foreground">{clock('Africa/Lagos')}</span> Lagos
+            <span className="font-medium text-foreground">{clock('Africa/Lagos')}</span>{' '}
+            {t('place.lagos')}
           </span>
         </div>
       </div>
@@ -131,13 +144,12 @@ export function PartnerDashboard({ view, proposals, displayName }: Props) {
           <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
           {view.awaitingAllocation > 0 && (
             <Link href="/containers" className="text-sm font-medium text-amber-900 hover:underline">
-              {view.awaitingAllocation} container{view.awaitingAllocation !== 1 ? 's' : ''} to
-              allocate
+              {t('partner.toAllocate', { count: view.awaitingAllocation })}
             </Link>
           )}
           {incoming.length > 0 && (
             <span className="text-sm text-amber-900">
-              {incoming.length} arriving within two weeks
+              {t('partner.arrivingSoon', { count: incoming.length })}
             </span>
           )}
         </div>
@@ -146,52 +158,52 @@ export function PartnerDashboard({ view, proposals, displayName }: Props) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           icon={Package}
-          label="In warehouse"
+          label={t('partner.stat.inWarehouse')}
           value={String(inStock)}
-          detail={`across ${view.skuFlow.length} SKU${view.skuFlow.length !== 1 ? 's' : ''}`}
+          detail={t('partner.stat.inWarehouseDetail', { count: view.skuFlow.length })}
         />
         <Stat
           icon={Truck}
-          label="On the road"
+          label={t('partner.stat.onTheRoad')}
           value={String(view.unitsOnTheRoad)}
-          detail={`${view.inTransitShipments} shipment${view.inTransitShipments !== 1 ? 's' : ''} moving`}
+          detail={t('partner.stat.onTheRoadDetail', { count: view.inTransitShipments })}
         />
         <Stat
           icon={MapPin}
-          label="Delivered out"
+          label={t('partner.stat.deliveredOut')}
           value={String(totalDispatched)}
-          detail={`to ${view.destinations.length} destination${view.destinations.length !== 1 ? 's' : ''}`}
+          detail={t('partner.stat.deliveredOutDetail', { count: view.destinations.length })}
         />
         <Stat
           icon={Ship}
-          label="Containers"
+          label={t('partner.stat.containers')}
           value={String(view.pipeline.length)}
-          detail={`${view.awaitingAllocation} awaiting allocation`}
+          detail={t('partner.stat.containersDetail', { count: view.awaitingAllocation })}
         />
       </div>
 
       <div className="mt-6">
         <DecisionQueue
           proposals={proposals}
-          title="Waiting on you"
-          emptyMessage="No allocation or container decisions waiting."
+          title={t('partner.queueTitle')}
+          emptyMessage={t('partner.queueEmpty')}
         />
       </div>
 
       {/* Container pipeline */}
       <section className="mb-6 overflow-hidden rounded-xl border border-border bg-card">
         <div className="border-b border-border bg-subtle px-5 py-3">
-          <h2 className="text-sm font-semibold text-foreground">Container pipeline</h2>
+          <h2 className="text-sm font-semibold text-foreground">{t('partner.pipeline')}</h2>
         </div>
         {view.pipeline.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-muted-foreground">No containers recorded yet.</p>
+          <p className="px-5 py-6 text-sm text-muted-foreground">{t('partner.pipelineEmpty')}</p>
         ) : (
           <ul className="divide-y divide-border">
             {view.pipeline.map((c) => {
-              const stage = STAGE[c.status] ?? {
-                label: c.status,
-                className: 'bg-slate-50 text-slate-700 border-slate-200',
-              }
+              const known = STAGE[c.status]
+              const stage = known
+                ? { label: t(known.label), className: known.className }
+                : { label: c.status, className: 'bg-slate-50 text-slate-700 border-slate-200' }
               return (
                 <li key={c.id}>
                   <Link
@@ -210,14 +222,13 @@ export function PartnerDashboard({ view, proposals, displayName }: Props) {
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {c.total_units} units · {c.sku_count} SKU
-                        {c.sku_count !== 1 ? 's' : ''}
-                        {c.origin_port ? ` · from ${c.origin_port}` : ''}
+                        {t('partner.pipelineUnits', { units: c.total_units, count: c.sku_count })}
+                        {c.origin_port ? ` · ${t('partner.fromPort', { port: c.origin_port })}` : ''}
                         {c.shipping_line ? ` · ${c.shipping_line}` : ''}
                       </p>
                     </div>
                     <span className="shrink-0 text-xs font-medium text-muted-foreground">
-                      {arrivalText(c)}
+                      {arrivalText(c, t)}
                     </span>
                   </Link>
                 </li>
@@ -231,26 +242,26 @@ export function PartnerDashboard({ view, proposals, displayName }: Props) {
         {/* Where it all went */}
         <section className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="flex items-center justify-between border-b border-border bg-subtle px-5 py-3">
-            <h2 className="text-sm font-semibold text-foreground">Where units went</h2>
+            <h2 className="text-sm font-semibold text-foreground">{t('partner.whereUnitsWent')}</h2>
             <Link
               href="/shipments"
               className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
-              All shipments
+              {t('partner.allShipments')}
               <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
           {view.destinations.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-muted-foreground">Nothing dispatched yet.</p>
+            <p className="px-5 py-6 text-sm text-muted-foreground">{t('partner.nothingDispatched')}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="px-5 py-2 font-medium">Destination</th>
-                    <th className="px-5 py-2 text-right font-medium">Units</th>
-                    <th className="px-5 py-2 text-right font-medium">Delivered</th>
-                    <th className="px-5 py-2 text-right font-medium">Moving</th>
+                    <th className="px-5 py-2 font-medium">{t('common.destination')}</th>
+                    <th className="px-5 py-2 text-right font-medium">{t('common.units')}</th>
+                    <th className="px-5 py-2 text-right font-medium">{t('partner.col.delivered')}</th>
+                    <th className="px-5 py-2 text-right font-medium">{t('partner.col.moving')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -280,25 +291,25 @@ export function PartnerDashboard({ view, proposals, displayName }: Props) {
         {/* Per-SKU position */}
         <section className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="flex items-center justify-between border-b border-border bg-subtle px-5 py-3">
-            <h2 className="text-sm font-semibold text-foreground">Stock position by model</h2>
+            <h2 className="text-sm font-semibold text-foreground">{t('partner.stockByModel')}</h2>
             <Link
               href="/warehouses"
               className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
-              Warehouses
+              {t('nav.warehouses')}
               <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
           {view.skuFlow.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-muted-foreground">No stock recorded yet.</p>
+            <p className="px-5 py-6 text-sm text-muted-foreground">{t('partner.noStock')}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="px-5 py-2 font-medium">Model</th>
-                    <th className="px-5 py-2 text-right font-medium">Lagos</th>
-                    <th className="px-5 py-2 text-right font-medium">Gone out</th>
+                    <th className="px-5 py-2 font-medium">{t('common.model')}</th>
+                    <th className="px-5 py-2 text-right font-medium">{t('place.lagos')}</th>
+                    <th className="px-5 py-2 text-right font-medium">{t('partner.col.goneOut')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">

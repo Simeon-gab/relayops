@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { DataTable, type Column } from './data-table'
 import { formatNaira } from '@/lib/utils/format'
 import type { DealerSummary } from '@/types/dealers'
+import { useT } from '@/components/i18n/locale-provider'
 
 const LANG_LABELS: Record<string, string> = {
   en: 'EN',
@@ -13,13 +14,17 @@ const LANG_LABELS: Record<string, string> = {
   ig: 'IG',
 }
 
-const columns: Column<DealerSummary>[] = [
+export function DealersTable({ dealers }: { dealers: DealerSummary[] }) {
+  const router = useRouter()
+  const t = useT()
+
+  const columns: Column<DealerSummary>[] = [
   {
-    header: 'Business name',
+    header: t('dealers.col.businessName'),
     cell: (r) => <span className="font-medium">{r.business_name}</span>,
   },
   {
-    header: 'Contact',
+    header: t('dealers.col.contact'),
     className: 'hidden md:table-cell',
     cell: (r) => (
       <div>
@@ -29,16 +34,16 @@ const columns: Column<DealerSummary>[] = [
     ),
   },
   {
-    header: 'City',
+    header: t('dealers.col.city'),
     cell: (r) => <span className="text-slate-600">{r.city}</span>,
   },
   {
-    header: 'State',
+    header: t('dealers.col.state'),
     className: 'hidden md:table-cell',
     cell: (r) => <span className="text-slate-600">{r.state}</span>,
   },
   {
-    header: 'Language',
+    header: t('dealers.col.language'),
     className: 'hidden lg:table-cell',
     cell: (r) => (
       <Badge variant="outline" className="text-xs">
@@ -47,7 +52,7 @@ const columns: Column<DealerSummary>[] = [
     ),
   },
   {
-    header: 'Served by',
+    header: t('dealers.col.servedBy'),
     className: 'hidden lg:table-cell',
     cell: (r) => (
       <Badge variant="secondary" className="font-mono text-xs">
@@ -56,7 +61,7 @@ const columns: Column<DealerSummary>[] = [
     ),
   },
   {
-    header: 'Active shipments',
+    header: t('dealers.col.activeShipments'),
     className: 'hidden text-right sm:table-cell',
     cell: (r) => (
       <span
@@ -71,7 +76,7 @@ const columns: Column<DealerSummary>[] = [
     ),
   },
   {
-    header: 'Outstanding',
+    header: t('dealers.col.outstanding'),
     className: 'text-right',
     cell: (r) =>
       r.outstanding_balance_naira > 0 ? (
@@ -82,16 +87,13 @@ const columns: Column<DealerSummary>[] = [
         <span className="tabular-nums text-slate-400">₦0</span>
       ),
   },
-]
-
-export function DealersTable({ dealers }: { dealers: DealerSummary[] }) {
-  const router = useRouter()
+  ]
 
   return (
     <DataTable
       columns={columns}
       data={dealers}
-      emptyMessage="No dealers yet."
+      emptyMessage={t('dealers.empty')}
       onRowClick={(row) => router.push(`/dealers/${row.id}`)}
     />
   )

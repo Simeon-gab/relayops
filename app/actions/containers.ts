@@ -9,6 +9,7 @@ import { getAllocationSystemPrompt, getAllocationUserPrompt } from '@/lib/ai/pro
 import { notifyAllAdmins } from '@/lib/notifications'
 import { emitAllocationProposal } from '@/lib/agents/emit'
 import { logAgentRun, resolveProposalForSubject } from '@/lib/db/ai-proposals'
+import { getT } from '@/lib/i18n/server'
 
 const LAGOS_WAREHOUSE_ID = '00000000-0000-0000-0001-000000000001'
 const KANO_WAREHOUSE_ID = '00000000-0000-0000-0001-000000000002'
@@ -36,12 +37,13 @@ export type CreateContainerResult =
 export async function createContainer(
   input: CreateContainerInput
 ): Promise<CreateContainerResult> {
+  const t = await getT()
   const db = await createClient()
 
   const {
     data: { user },
   } = await db.auth.getUser()
-  if (!user) return { success: false, error: 'Not authenticated.' }
+  if (!user) return { success: false, error: t('containers.error.notAuthenticated') }
 
   const { data: adminUser } = await db
     .from('users')
@@ -50,24 +52,24 @@ export async function createContainer(
     .single()
 
   if (!can(adminUser?.role, 'manage_containers')) {
-    return { success: false, error: 'Unauthorized — admin access required.' }
+    return { success: false, error: t('containers.error.adminRequired') }
   }
 
   if (!input.container_number?.trim()) {
-    return { success: false, error: 'Container number is required.' }
+    return { success: false, error: t('containers.error.numberRequired') }
   }
   if (!input.arrived_at) {
-    return { success: false, error: 'Arrival date is required.' }
+    return { success: false, error: t('containers.error.arrivalRequired') }
   }
   if (!input.items?.length) {
-    return { success: false, error: 'At least one item is required.' }
+    return { success: false, error: t('containers.error.itemRequired') }
   }
   for (const item of input.items) {
     if (!item.product_id) {
-      return { success: false, error: 'Each item must have a product selected.' }
+      return { success: false, error: t('containers.error.itemProductRequired') }
     }
     if (!item.quantity || item.quantity < 1) {
-      return { success: false, error: 'Each item must have a quantity of at least 1.' }
+      return { success: false, error: t('containers.error.itemQuantityRequired') }
     }
   }
 
@@ -158,7 +160,7 @@ export async function createContainer(
     return { success: true, containerId }
   } catch (err) {
     await client.query('ROLLBACK')
-    const message = err instanceof Error ? err.message : 'Unknown error occurred.'
+    const message = err instanceof Error ? err.message : t('containers.error.unknown')
     return { success: false, error: message }
   } finally {
     await client.end()
@@ -268,11 +270,12 @@ export type SuggestAllocationResult =
 export async function suggestContainerAllocation(
   containerId: string
 ): Promise<SuggestAllocationResult> {
+  const t = await getT()
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()
-  if (!user) return { success: false, error: 'Not authenticated.' }
+  if (!user) return { success: false, error: t('containers.error.notAuthenticated') }
   const { data: adminUser } = await db.from('users').select('role').eq('id', user.id).single()
-  if (!can(adminUser?.role, 'allocate_container')) return { success: false, error: 'Unauthorized.' }
+  if (!can(adminUser?.role, 'allocate_container')) return { success: false, error: t('containers.error.unauthorized') }
 
   // 1. Load container + items
   const { data: container } = await db
@@ -281,12 +284,12 @@ export async function suggestContainerAllocation(
     .eq('id', containerId)
     .single()
 
-  if (!container) return { success: false, error: 'Container not found.' }
+  if (!container) return { success: false, error: t('containers.error.notFound') }
 
   type ContainerRow = { id: string; container_number: string; status: string }
   const cont = container as unknown as ContainerRow
 
-  if (cont.status === 'allocated') return { success: false, error: 'Container is already allocated.' }
+  if (cont.status === 'allocated') return { success: false, error: t('containers.error.alreadyAllocated') }
 
   const { data: rawItems } = await db
     .from('container_items')
@@ -297,7 +300,7 @@ export async function suggestContainerAllocation(
   const containerItems = ((rawItems ?? []) as unknown as ContItemRow[])
   const containerSkuIds = containerItems.map((i) => i.product_id)
 
-  if (containerItems.length === 0) return { success: false, error: 'Container has no items.' }
+  if (containerItems.length === 0) return { success: false, error: t('containers.error.noItems') }
 
   // 2. Load pending orders for SKUs in this container
   const { data: rawOrders } = await db
@@ -393,7 +396,7 @@ export async function suggestContainerAllocation(
   try {
     rawText = await callClaudeText(systemPrompt, userPrompt)
   } catch (err) {
-    return { success: false, error: `Claude API error: ${err instanceof Error ? err.message : String(err)}` }
+    return { success: false, error: t('containers.error.aiApi', { message: err instanceof Error ? err.message : String(err) }) }
   }
 
   let parsed: Record<string, unknown>
@@ -401,7 +404,7 @@ export async function suggestContainerAllocation(
     const jsonText = rawText.trim().replace(/^```json\s*/i, '').replace(/\s*```$/, '')
     parsed = JSON.parse(jsonText)
   } catch {
-    return { success: false, error: 'Claude returned invalid JSON.' }
+    return { success: false, error: t('containers.error.aiInvalidJson') }
   }
 
   // 5. Hydrate suggestion with product_ids and dealer metadata
@@ -471,14 +474,15 @@ export type ExecuteAllocationResult =
   | { success: false; error: string }
 
 export async function executeAllocation(input: ExecuteAllocationInput): Promise<ExecuteAllocationResult> {
+  const t = await getT()
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()
-  if (!user) return { success: false, error: 'Not authenticated.' }
+  if (!user) return { success: false, error: t('containers.error.notAuthenticated') }
   const { data: adminUser } = await db.from('users').select('role').eq('id', user.id).single()
-  if (!can(adminUser?.role, 'allocate_container')) return { success: false, error: 'Unauthorized.' }
+  if (!can(adminUser?.role, 'allocate_container')) return { success: false, error: t('containers.error.unauthorized') }
 
   if (!input.dealer_allocations.length && !input.kano_transfer.length) {
-    return { success: false, error: 'No allocations specified.' }
+    return { success: false, error: t('containers.error.noAllocations') }
   }
 
   const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } })
@@ -635,7 +639,7 @@ export async function executeAllocation(input: ExecuteAllocationInput): Promise<
     await client.query('COMMIT')
   } catch (err) {
     await client.query('ROLLBACK')
-    return { success: false, error: err instanceof Error ? err.message : 'Database error.' }
+    return { success: false, error: err instanceof Error ? err.message : t('containers.error.database') }
   } finally {
     await client.end()
   }

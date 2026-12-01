@@ -4,6 +4,7 @@ import { useTransition } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { setMdFullView } from '@/app/actions/preferences'
 import { cn } from '@/lib/utils'
+import { useT } from '@/components/i18n/locale-provider'
 
 /**
  * The MD's switch between the short briefing and the full system.
@@ -20,6 +21,7 @@ interface Props {
 
 export function MdViewToggle({ enabled, variant = 'switch' }: Props) {
   const [pending, startTransition] = useTransition()
+  const t = useT()
 
   const toggle = (next: boolean) => startTransition(() => setMdFullView(next))
 
@@ -44,12 +46,12 @@ export function MdViewToggle({ enabled, variant = 'switch' }: Props) {
         pending && 'opacity-60'
       )}
     >
-      <span className="hidden sm:inline">Full system</span>
+      <span className="hidden sm:inline">{t('header.fullSystem')}</span>
       <button
         type="button"
         role="switch"
         aria-checked={enabled}
-        aria-label="Full system view"
+        aria-label={t('header.fullSystemView')}
         disabled={pending}
         onClick={() => toggle(!enabled)}
         className={cn(

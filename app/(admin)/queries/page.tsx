@@ -4,8 +4,10 @@ import { useState } from 'react'
 import { NLQueryInput } from '@/components/admin/nl-query-input'
 import { NLQueryResults } from '@/components/admin/nl-query-results'
 import { executeNLQuery, type NLQueryResult } from '@/app/actions/nl-query'
+import { useT } from '@/components/i18n/locale-provider'
 
 export default function QueriesPage() {
+  const t = useT()
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<NLQueryResult | null>(null)
 
@@ -20,9 +22,9 @@ export default function QueriesPage() {
   return (
     <div className="px-6 py-10">
       <div className="mb-8">
-        <h1 className="text-2xl font-semibold text-slate-900">Natural Language Queries</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">{t('ask.title')}</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Ask questions about your operations in plain English.
+          {t('ask.subtitle')}
         </p>
       </div>
 
@@ -32,7 +34,7 @@ export default function QueriesPage() {
         {loading && (
           <div className="flex items-center gap-2 text-sm text-slate-500">
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-foreground" />
-            Generating and running query…
+            {t('ask.working')}
           </div>
         )}
 

@@ -8,6 +8,8 @@ import { getNLQuerySystemPrompt, getNLQueryUserPrompt } from '@/lib/ai/prompts/n
 import { fetchDailyMetrics, type DailySummaryMetrics } from '@/lib/db/daily-metrics'
 import { validateGeneratedSQL } from '@/lib/ai/sql-safety'
 import { executeReadOnlyQuery, type QueryResult } from '@/lib/db/nl-query-client'
+import { getLocale } from '@/lib/i18n/server'
+import { createT } from '@/lib/i18n/translate'
 
 // ─── NL Query ────────────────────────────────────────────────────────────────
 
@@ -29,21 +31,23 @@ export type NLQueryFailure = {
 export type NLQueryResult = NLQuerySuccess | NLQueryFailure
 
 export async function executeNLQuery(question: string): Promise<NLQueryResult> {
+  const locale = await getLocale()
+  const t = createT(locale)
   const db = await createClient()
   const {
     data: { user },
   } = await db.auth.getUser()
-  if (!user) return { success: false, error: 'Not authenticated.' }
+  if (!user) return { success: false, error: t('ask.error.notAuthenticated') }
 
   const { data: adminUser } = await db.from('users').select('role').eq('id', user.id).single()
-  if (!can(adminUser?.role, 'run_queries')) return { success: false, error: 'You do not have access to queries.' }
+  if (!can(adminUser?.role, 'run_queries')) return { success: false, error: t('ask.error.noAccess') }
 
   const q = question.trim()
-  if (!q) return { success: false, error: 'Question is required.' }
+  if (!q) return { success: false, error: t('ask.error.questionRequired') }
 
   try {
     const today = new Date().toISOString().split('T')[0]
-    const raw = await callClaudeText(getNLQuerySystemPrompt(), getNLQueryUserPrompt(q, today))
+    const raw = await callClaudeText(getNLQuerySystemPrompt(), getNLQueryUserPrompt(q, today, locale))
 
     const jsonMatch = raw.match(/\{[\s\S]*\}/)
     if (!jsonMatch) throw new Error('No JSON in model response.')
@@ -60,7 +64,7 @@ export async function executeNLQuery(question: string): Promise<NLQueryResult> {
     if (parsed.needs_clarification) {
       return {
         success: false,
-        error: 'Question needs clarification.',
+        error: t('ask.error.needsClarification'),
         clarification: parsed.clarification_question ?? undefined,
       }
     }
@@ -69,7 +73,7 @@ export async function executeNLQuery(question: string): Promise<NLQueryResult> {
 
     const validation = validateGeneratedSQL(parsed.sql)
     if (!validation.valid) {
-      return { success: false, error: `SQL validation failed: ${validation.reason}` }
+      return { success: false, error: t('ask.error.sqlValidation', { reason: validation.reason ?? '' }) }
     }
 
     const results = await executeReadOnlyQuery(parsed.sql)
@@ -95,7 +99,7 @@ export async function executeNLQuery(question: string): Promise<NLQueryResult> {
     console.error('[executeNLQuery]', err)
     return {
       success: false,
-      error: err instanceof Error ? err.message : 'An unexpected error occurred.',
+      error: err instanceof Error ? err.message : t('ask.error.unexpected'),
     }
   }
 }

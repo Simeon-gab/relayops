@@ -2,14 +2,16 @@
 
 import { useState } from 'react'
 import { Search, CornerDownLeft } from 'lucide-react'
+import { useT } from '@/components/i18n/locale-provider'
+import type { MessageKey } from '@/lib/i18n/messages'
 
-const SAMPLE_CHIPS = [
-  "Which shipments haven't moved in 3+ days?",
-  'Total payments received this month',
-  'Which dealers have outstanding balances?',
-  'Show low stock products by warehouse',
-  'Pending and partial orders by state',
-  'New orders placed in the last 7 days',
+const SAMPLE_CHIP_KEYS: MessageKey[] = [
+  'ask.sample.stalledShipments',
+  'ask.sample.paymentsThisMonth',
+  'ask.sample.outstandingBalances',
+  'ask.sample.lowStock',
+  'ask.sample.pendingOrders',
+  'ask.sample.newOrders',
 ]
 
 interface Props {
@@ -18,6 +20,7 @@ interface Props {
 }
 
 export function NLQueryInput({ onSubmit, loading }: Props) {
+  const t = useT()
   const [question, setQuestion] = useState('')
 
   function submit(q: string) {
@@ -38,7 +41,7 @@ export function NLQueryInput({ onSubmit, loading }: Props) {
         <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
         <textarea
           rows={3}
-          placeholder="Ask a question about your operations… (⌘ Enter to run)"
+          placeholder={t('ask.placeholder')}
           value={question}
           onChange={e => setQuestion(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -48,7 +51,7 @@ export function NLQueryInput({ onSubmit, loading }: Props) {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {SAMPLE_CHIPS.map(chip => (
+        {SAMPLE_CHIP_KEYS.map(key => t(key)).map(chip => (
           <button
             key={chip}
             onClick={() => { setQuestion(chip); submit(chip) }}
@@ -67,7 +70,7 @@ export function NLQueryInput({ onSubmit, loading }: Props) {
           className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
         >
           <CornerDownLeft className="h-3.5 w-3.5" />
-          {loading ? 'Running…' : 'Run query'}
+          {loading ? t('ask.running') : t('ask.run')}
         </button>
       </div>
     </div>

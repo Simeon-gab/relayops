@@ -10,6 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { useT } from '@/components/i18n/locale-provider'
 
 export interface Column<T> {
   header: string
@@ -27,10 +28,11 @@ interface DataTableProps<T> {
 export function DataTable<T>({
   columns,
   data,
-  emptyMessage = 'No data.',
+  emptyMessage,
   onRowClick,
 }: DataTableProps<T>) {
   const clickable = Boolean(onRowClick)
+  const t = useT()
 
   return (
     <Table>
@@ -50,7 +52,7 @@ export function DataTable<T>({
               colSpan={columns.length}
               className="py-10 text-center text-sm text-muted-foreground"
             >
-              {emptyMessage}
+              {emptyMessage ?? t('common.noData')}
             </TableCell>
           </TableRow>
         ) : (

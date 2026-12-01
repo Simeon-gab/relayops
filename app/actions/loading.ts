@@ -10,6 +10,7 @@ import { getLoadingOptions } from '@/lib/db/loading'
 import { ruleParseLoading } from '@/lib/loading/rule-parse'
 import { notifyAllAdmins } from '@/lib/notifications'
 import type { LoadingDraft, LoadingLoad } from '@/types/loading'
+import { getT } from '@/lib/i18n/server'
 
 async function getStaffUser() {
   const db = await createClient()
@@ -33,9 +34,10 @@ export type ParseLoadingResult =
  * the draft goes back to the form for a human to check and confirm.
  */
 export async function parseLoadingMessage(message: string): Promise<ParseLoadingResult> {
-  if (!(await getStaffUser())) return { success: false, error: 'Not authorised.' }
-  if (!message?.trim()) return { success: false, error: 'Paste the loading message first.' }
-  if (message.length > 4000) return { success: false, error: 'That message is too long — paste one day at a time.' }
+  const t = await getT()
+  if (!(await getStaffUser())) return { success: false, error: t('shipments.load.err.notAuthorised') }
+  if (!message?.trim()) return { success: false, error: t('shipments.load.err.pasteFirst') }
+  if (message.length > 4000) return { success: false, error: t('shipments.load.err.tooLong') }
 
   const options = await getLoadingOptions()
   const today = lagosToday()
@@ -91,7 +93,7 @@ export async function parseLoadingMessage(message: string): Promise<ParseLoading
     console.error('[loading] AI parse failed, falling back to rules:', err)
     const { loads, issues } = ruleParseLoading(message, options.products, options.destinations)
     if (!loads.some((l) => l.lines.length)) {
-      return { success: false, error: "Couldn't find any quantities in that message. Check it and try again." }
+      return { success: false, error: t('shipments.load.err.noQuantities') }
     }
     return { success: true, draft: { load_date: today, loads, issues, parsed_by: 'rules' } }
   }
@@ -124,19 +126,20 @@ export type ConfirmLoadingResult =
  * Everything is dated to the loading date, so a backdated load sits in its day.
  */
 export async function confirmLoading(input: ConfirmLoadingInput): Promise<ConfirmLoadingResult> {
+  const t = await getT()
   const user = await getStaffUser()
-  if (!user) return { success: false, error: 'Not authorised.' }
+  if (!user) return { success: false, error: t('shipments.load.err.notAuthorised') }
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.load_date ?? '')) return { success: false, error: 'Pick a loading date.' }
-  if (input.load_date > lagosToday()) return { success: false, error: "Loading date can't be in the future." }
-  if (!input.loads?.length) return { success: false, error: 'There are no loads to record.' }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.load_date ?? '')) return { success: false, error: t('shipments.load.err.pickDate') }
+  if (input.load_date > lagosToday()) return { success: false, error: t('shipments.load.err.futureDate') }
+  if (!input.loads?.length) return { success: false, error: t('shipments.load.err.noLoads') }
   for (const load of input.loads) {
-    if (!load.destination_key) return { success: false, error: 'Every load needs a destination.' }
-    if (!load.lines.length) return { success: false, error: 'Every load needs at least one item.' }
+    if (!load.destination_key) return { success: false, error: t('shipments.load.err.needDestination') }
+    if (!load.lines.length) return { success: false, error: t('shipments.load.err.needItem') }
     for (const line of load.lines) {
-      if (!line.product_id) return { success: false, error: 'Every line needs a product.' }
+      if (!line.product_id) return { success: false, error: t('shipments.load.err.needProduct') }
       if (!Number.isInteger(line.quantity) || line.quantity < 1) {
-        return { success: false, error: 'Quantities must be whole numbers of at least 1.' }
+        return { success: false, error: t('shipments.load.err.wholeNumbers') }
       }
     }
   }
@@ -145,9 +148,9 @@ export async function confirmLoading(input: ConfirmLoadingInput): Promise<Confir
   const destinations = new Map(options.destinations.map((d) => [d.key, d]))
   const products = new Map(options.products.map((p) => [p.id, p]))
   for (const load of input.loads) {
-    if (!destinations.has(load.destination_key)) return { success: false, error: 'Unknown destination.' }
+    if (!destinations.has(load.destination_key)) return { success: false, error: t('shipments.load.err.unknownDestination') }
     for (const line of load.lines) {
-      if (!products.has(line.product_id)) return { success: false, error: 'Unknown product.' }
+      if (!products.has(line.product_id)) return { success: false, error: t('shipments.load.err.unknownProduct') }
     }
   }
 
@@ -177,11 +180,14 @@ export async function confirmLoading(input: ConfirmLoadingInput): Promise<Confir
     const short: string[] = []
     for (const [pid, qty] of needed) {
       const have = onHand.get(pid) ?? 0
-      if (have < qty) short.push(`${products.get(pid)!.display_name}: need ${qty}, Lagos has ${have}`)
+      if (have < qty) short.push(t('shipments.load.err.shortItem', { product: products.get(pid)!.display_name, needed: qty, have }))
     }
     if (short.length) {
       await client.query('ROLLBACK')
-      return { success: false, error: `Not enough stock in ${options.origin_warehouse_name}. ${short.join('; ')}.` }
+      return { success: false, error: t('shipments.load.err.notEnoughStock', {
+          warehouse: options.origin_warehouse_name,
+          details: short.join(t('shipments.load.err.shortSeparator')),
+        }) }
     }
 
     const shipmentIds: string[] = []
@@ -291,7 +297,7 @@ export async function confirmLoading(input: ConfirmLoadingInput): Promise<Confir
     return { success: true, shipmentIds }
   } catch (err) {
     await client.query('ROLLBACK')
-    return { success: false, error: err instanceof Error ? err.message : 'Unknown error occurred.' }
+    return { success: false, error: err instanceof Error ? err.message : t('shipments.err.unknown') }
   } finally {
     await client.end()
   }

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { executeAllocation } from '@/app/actions/containers'
+import { useT } from '@/components/i18n/locale-provider'
 import type {
   AllocationSuggestion,
   AllocSuggestedDealer,
@@ -20,17 +21,19 @@ interface Props {
 }
 
 function ConfidencePill({ value }: { value: number }) {
+  const t = useT()
   const pct = Math.round(value * 100)
   const color = pct >= 80 ? 'text-green-700 bg-green-50' : pct >= 60 ? 'text-amber-700 bg-amber-50' : 'text-red-700 bg-red-50'
   return (
     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${color}`}>
-      {pct}% confidence
+      {t('containers.review.confidence', { percent: pct })}
     </span>
   )
 }
 
 export function AllocationSuggestionReview({ suggestion, containerId, onReject }: Props) {
   const router = useRouter()
+  const t = useT()
   const [executing, setExecuting] = useState(false)
 
   // Editable state — quantities per allocation
@@ -92,7 +95,7 @@ export function AllocationSuggestionReview({ suggestion, containerId, onReject }
         return
       }
 
-      toast.success(`Allocation executed — ${result.shipmentCount} shipment${result.shipmentCount !== 1 ? 's' : ''} created`)
+      toast.success(t('containers.review.executed', { count: result.shipmentCount }))
       router.refresh()
     } finally {
       setExecuting(false)
@@ -109,11 +112,15 @@ export function AllocationSuggestionReview({ suggestion, containerId, onReject }
     <div className="space-y-6">
       {/* Header strip */}
       <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-white px-4 py-3">
-        <span className="text-sm font-semibold text-slate-900">AI allocation suggestion</span>
+        <span className="text-sm font-semibold text-slate-900">{t('containers.review.title')}</span>
         <ConfidencePill value={suggestion.confidence} />
         <span className="text-xs text-slate-500">
-          {allocations.length} dealer allocation{allocations.length !== 1 ? 's' : ''}
-          {totalTransferUnits > 0 && ` · ${totalTransferUnits} units → KANO`}
+          {totalTransferUnits > 0
+            ? t('containers.review.summaryWithTransfer', {
+                count: allocations.length,
+                units: totalTransferUnits,
+              })
+            : t('containers.review.summary', { count: allocations.length })}
         </span>
       </div>
 
@@ -137,10 +144,10 @@ export function AllocationSuggestionReview({ suggestion, containerId, onReject }
       {/* Dealer allocations */}
       <div>
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Dealer allocations ({totalAllocatedUnits} units total)
+          {t('containers.review.dealerAllocations', { units: totalAllocatedUnits })}
         </h3>
         {allocations.length === 0 ? (
-          <p className="text-sm text-slate-400">No dealer allocations suggested.</p>
+          <p className="text-sm text-slate-400">{t('containers.review.noDealerAllocations')}</p>
         ) : (
           <div className="space-y-3">
             {allocations.map((alloc, ai) => (
@@ -160,14 +167,14 @@ export function AllocationSuggestionReview({ suggestion, containerId, onReject }
                       }`}
                     >
                       <ArrowRight className="h-3 w-3" />
-                      {alloc.served_via}
+                      {t(`containers.review.via.${alloc.served_via}`)}
                     </button>
                   </div>
                   <button
                     onClick={() => removeAllocation(ai)}
                     className="text-xs text-slate-400 hover:text-red-500"
                   >
-                    Remove
+                    {t('common.remove')}
                   </button>
                 </div>
                 <div className="overflow-x-auto">
@@ -204,16 +211,16 @@ export function AllocationSuggestionReview({ suggestion, containerId, onReject }
       {kanoTransfer.length > 0 && (
         <div>
           <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
-            Transfer to KANO ({totalTransferUnits} units)
+            {t('containers.review.transferToKano', { units: totalTransferUnits })}
           </h3>
           <div className="overflow-x-auto rounded-xl border bg-white">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-subtle text-left">
-                  <th className="px-4 py-3 font-medium text-slate-600">SKU</th>
-                  <th className="px-4 py-3 font-medium text-slate-600">Product</th>
-                  <th className="px-4 py-3 text-right font-medium text-slate-600">Quantity</th>
-                  <th className="px-4 py-3 font-medium text-slate-600">Reasoning</th>
+                  <th className="px-4 py-3 font-medium text-slate-600">{t('containers.sku')}</th>
+                  <th className="px-4 py-3 font-medium text-slate-600">{t('common.product')}</th>
+                  <th className="px-4 py-3 text-right font-medium text-slate-600">{t('common.quantity')}</th>
+                  <th className="px-4 py-3 font-medium text-slate-600">{t('containers.review.reasoning')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -243,16 +250,16 @@ export function AllocationSuggestionReview({ suggestion, containerId, onReject }
       {suggestion.remaining_in_lagos.length > 0 && (
         <div>
           <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
-            Remaining in LAGOS stock
+            {t('containers.review.remainingInLagos')}
           </h3>
           <div className="overflow-x-auto rounded-xl border bg-white">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-subtle text-left">
-                  <th className="px-4 py-3 font-medium text-slate-600">SKU</th>
-                  <th className="px-4 py-3 font-medium text-slate-600">Product</th>
-                  <th className="px-4 py-3 text-right font-medium text-slate-600">Qty</th>
-                  <th className="px-4 py-3 font-medium text-slate-600">Purpose</th>
+                  <th className="px-4 py-3 font-medium text-slate-600">{t('containers.sku')}</th>
+                  <th className="px-4 py-3 font-medium text-slate-600">{t('common.product')}</th>
+                  <th className="px-4 py-3 text-right font-medium text-slate-600">{t('containers.review.qty')}</th>
+                  <th className="px-4 py-3 font-medium text-slate-600">{t('containers.review.purpose')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -262,7 +269,7 @@ export function AllocationSuggestionReview({ suggestion, containerId, onReject }
                     <td className="px-4 py-2.5 text-slate-800">{r.display_name}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums font-medium text-slate-900">{r.quantity}</td>
                     <td className="px-4 py-2.5 text-xs capitalize text-slate-500">
-                      {r.purpose.replace(/_/g, ' ')}
+                      {t(`containers.review.purpose.${r.purpose}`)}
                     </td>
                   </tr>
                 ))}
@@ -276,7 +283,7 @@ export function AllocationSuggestionReview({ suggestion, containerId, onReject }
       <div className="flex items-center justify-between gap-4 rounded-xl border bg-white px-4 py-3">
         <Button variant="ghost" size="sm" onClick={onReject} disabled={executing}>
           <XCircle className="mr-1.5 h-4 w-4 text-slate-400" />
-          Reject &amp; allocate manually
+          {t('containers.review.reject')}
         </Button>
         <Button onClick={handleExecute} disabled={executing}>
           {executing ? (
@@ -284,7 +291,7 @@ export function AllocationSuggestionReview({ suggestion, containerId, onReject }
           ) : (
             <CheckCircle2 className="mr-1.5 h-4 w-4" />
           )}
-          Execute allocation
+          {t('containers.review.execute')}
         </Button>
       </div>
     </div>

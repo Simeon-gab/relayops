@@ -6,6 +6,8 @@ import { Client } from 'pg'
 import { revalidatePath } from 'next/cache'
 import { notifyAllAdmins } from '@/lib/notifications'
 import { autoFulfillFromShipment } from '@/lib/shipments/auto-fulfill'
+import { getLocale } from '@/lib/i18n/server'
+import { createT, statusLabel } from '@/lib/i18n/translate'
 
 const VALID_STATUSES = ['pending', 'dispatched', 'in_transit', 'delivered', 'cancelled'] as const
 type ShipmentStatus = typeof VALID_STATUSES[number]
@@ -48,9 +50,15 @@ export type CreateShipmentFromOrderResult =
 export async function createShipmentFromOrder(
   input: CreateShipmentFromOrderInput
 ): Promise<CreateShipmentFromOrderResult> {
+  const locale = await getLocale()
+  const t = createT(locale)
+  // English keeps the raw status word it has always shown; Chinese gets the label.
+  const statusText = (status: string) =>
+    locale === 'en' ? status.replace(/_/g, ' ') : statusLabel(locale, status)
+
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()
-  if (!user) return { success: false, error: 'Not authenticated.' }
+  if (!user) return { success: false, error: t('shipments.err.notAuthenticated') }
 
   const { data: adminUser } = await db
     .from('users')
@@ -58,15 +66,15 @@ export async function createShipmentFromOrder(
     .eq('id', user.id)
     .single()
   if (!can(adminUser?.role, 'manage_shipments')) {
-    return { success: false, error: 'Unauthorized — admin access required.' }
+    return { success: false, error: t('shipments.err.adminRequired') }
   }
 
-  if (!input.dealer_order_id?.trim()) return { success: false, error: 'Order ID is required.' }
-  if (!input.origin_warehouse_id?.trim()) return { success: false, error: 'Origin warehouse is required.' }
-  if (!input.items?.length) return { success: false, error: 'At least one item is required.' }
+  if (!input.dealer_order_id?.trim()) return { success: false, error: t('shipments.err.orderIdRequired') }
+  if (!input.origin_warehouse_id?.trim()) return { success: false, error: t('shipments.err.originRequired') }
+  if (!input.items?.length) return { success: false, error: t('shipments.err.itemRequired') }
 
   for (const item of input.items) {
-    if (item.quantity < 1) return { success: false, error: 'All item quantities must be at least 1.' }
+    if (item.quantity < 1) return { success: false, error: t('shipments.err.quantityMin') }
   }
 
   const { data: order } = await db
@@ -76,9 +84,9 @@ export async function createShipmentFromOrder(
     .is('deleted_at', null)
     .single()
 
-  if (!order) return { success: false, error: 'Order not found.' }
+  if (!order) return { success: false, error: t('shipments.err.orderNotFound') }
   if (order.status === 'cancelled' || order.status === 'fulfilled') {
-    return { success: false, error: `Cannot create shipment for an order with status "${order.status}".` }
+    return { success: false, error: t('shipments.err.orderStatus', { status: locale === 'en' ? order.status : statusText(order.status) }) }
   }
 
   const { data: orderItems } = await db
@@ -93,13 +101,13 @@ export async function createShipmentFromOrder(
   for (const item of input.items) {
     const doi = orderItemMap.get(item.dealer_order_item_id)
     if (!doi) {
-      return { success: false, error: `Order item ${item.dealer_order_item_id} not found in this order.` }
+      return { success: false, error: t('shipments.err.orderItemNotFound', { id: item.dealer_order_item_id }) }
     }
     const remaining = doi.quantity_requested - doi.quantity_fulfilled
     if (item.quantity > remaining) {
       return {
         success: false,
-        error: `Requested quantity ${item.quantity} exceeds remaining ${remaining} for this item.`,
+        error: t('shipments.err.exceedsRemaining', { quantity: item.quantity, remaining }),
       }
     }
   }
@@ -119,7 +127,7 @@ export async function createShipmentFromOrder(
     if (available < item.quantity) {
       return {
         success: false,
-        error: `Insufficient stock: product ${item.product_id} has ${available} available but ${item.quantity} requested.`,
+        error: t('shipments.err.insufficientStock', { product: item.product_id, available, quantity: item.quantity }),
       }
     }
   }
@@ -209,7 +217,7 @@ export async function createShipmentFromOrder(
     return { success: true, shipmentId }
   } catch (err) {
     await client.query('ROLLBACK')
-    return { success: false, error: err instanceof Error ? err.message : 'Unknown error occurred.' }
+    return { success: false, error: err instanceof Error ? err.message : t('shipments.err.unknown') }
   } finally {
     await client.end()
   }
@@ -222,9 +230,15 @@ export async function updateShipmentStatus(
   newStatus: string,
   notes?: string
 ): Promise<UpdateShipmentStatusResult> {
+  const locale = await getLocale()
+  const t = createT(locale)
+  // English keeps the raw status word it has always shown; Chinese gets the label.
+  const statusText = (status: string) =>
+    locale === 'en' ? status.replace(/_/g, ' ') : statusLabel(locale, status)
+
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()
-  if (!user) return { success: false, error: 'Not authenticated.' }
+  if (!user) return { success: false, error: t('shipments.err.notAuthenticated') }
 
   const { data: adminUser } = await db
     .from('users')
@@ -233,15 +247,15 @@ export async function updateShipmentStatus(
     .single()
 
   if (!can(adminUser?.role, 'manage_shipments')) {
-    return { success: false, error: 'Unauthorized — admin access required.' }
+    return { success: false, error: t('shipments.err.adminRequired') }
   }
 
   if (!VALID_STATUSES.includes(newStatus as ShipmentStatus)) {
-    return { success: false, error: `Invalid status: ${newStatus}` }
+    return { success: false, error: t('shipments.err.invalidStatus', { status: newStatus }) }
   }
 
   if (newStatus === 'cancelled' && !notes?.trim()) {
-    return { success: false, error: 'A reason is required when cancelling a shipment.' }
+    return { success: false, error: t('shipments.err.cancelReason') }
   }
 
   const client = new Client({
@@ -260,14 +274,14 @@ export async function updateShipmentStatus(
 
     if (!rows.length) {
       await client.query('ROLLBACK')
-      return { success: false, error: 'Shipment not found.' }
+      return { success: false, error: t('shipments.err.notFound') }
     }
 
     const currentStatus = rows[0].status as ShipmentStatus
 
     if (currentStatus === newStatus) {
       await client.query('ROLLBACK')
-      return { success: false, error: `Shipment is already ${newStatus.replace(/_/g, ' ')}.` }
+      return { success: false, error: t('shipments.err.alreadyStatus', { status: statusText(newStatus) }) }
     }
 
     const allowed = LEGAL_TRANSITIONS[currentStatus] ?? []
@@ -275,7 +289,7 @@ export async function updateShipmentStatus(
       await client.query('ROLLBACK')
       return {
         success: false,
-        error: `Cannot move from "${currentStatus.replace(/_/g, ' ')}" to "${newStatus.replace(/_/g, ' ')}".`,
+        error: t('shipments.err.illegalMove', { from: statusText(currentStatus), to: statusText(newStatus) }),
       }
     }
 
@@ -347,7 +361,7 @@ export async function updateShipmentStatus(
     return { success: true, ordersAutoUpdated }
   } catch (err) {
     await client.query('ROLLBACK')
-    const message = err instanceof Error ? err.message : 'Unknown error occurred.'
+    const message = err instanceof Error ? err.message : t('shipments.err.unknown')
     return { success: false, error: message }
   } finally {
     await client.end()

@@ -8,6 +8,9 @@ import { NavLinks } from '@/components/admin/nav-links'
 import { MobileNav } from '@/components/admin/mobile-nav'
 import { NotificationsBell } from '@/components/admin/notifications-bell'
 import { Toaster } from '@/components/ui/sonner'
+import { getLocale } from '@/lib/i18n/server'
+import { LocaleProvider } from '@/components/i18n/locale-provider'
+import { LanguageToggle } from '@/components/i18n/language-toggle'
 
 export default async function AdminLayout({
   children,
@@ -48,7 +51,10 @@ export default async function AdminLayout({
   const mdFullView = role === 'md' && (await readMdFullView())
   const navRole: StaffRole = mdFullView ? 'manager' : role
 
+  const locale = await getLocale()
+
   return (
+    <LocaleProvider locale={locale}>
     <div className="flex h-screen overflow-hidden bg-background print:block print:h-auto print:overflow-visible print:bg-white">
       {/* Desktop sidebar */}
       <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-card md:flex print:hidden">
@@ -76,6 +82,8 @@ export default async function AdminLayout({
                 <div className="mx-1 hidden h-4 w-px bg-border sm:block" />
               </>
             )}
+            <LanguageToggle />
+            <div className="mx-1 hidden h-4 w-px bg-border sm:block" />
             <NotificationsBell />
             <div className="mx-1 hidden h-4 w-px bg-border sm:block" />
             <span className="hidden max-w-[38vw] truncate text-sm text-muted-foreground sm:inline">
@@ -92,5 +100,6 @@ export default async function AdminLayout({
 
       <Toaster position="bottom-right" richColors />
     </div>
+    </LocaleProvider>
   )
 }

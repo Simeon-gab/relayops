@@ -6,6 +6,7 @@ import { getShipments, getShipmentStatusCounts } from '@/lib/db/shipments'
 import { ShipmentFilterBar } from '@/components/admin/shipment-filter-bar'
 import { ShipmentsTable } from '@/components/admin/shipments-table'
 import type { ShipmentFilters } from '@/types/shipments'
+import { getT } from '@/lib/i18n/server'
 
 type Props = {
   searchParams: Promise<{ status?: string; type?: string; search?: string }>
@@ -20,6 +21,7 @@ export default async function ShipmentsPage({ searchParams }: Props) {
     search: search || undefined,
   }
 
+  const t = await getT()
   const db = await createClient()
   const [shipments, statusCounts, staff] = await Promise.all([
     getShipments(filters),
@@ -29,16 +31,16 @@ export default async function ShipmentsPage({ searchParams }: Props) {
 
   const emptyMessage =
     status || type || search
-      ? 'No shipments match these filters.'
-      : 'No shipments recorded yet.'
+      ? t('shipments.emptyFiltered')
+      : t('shipments.emptyNone')
 
   return (
     <div className="px-6 py-10">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Shipments</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">{t('shipments.title')}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Stock movements between warehouses and to dealers
+            {t('shipments.subtitle')}
           </p>
         </div>
         <OrderEntryButtons role={staff?.role} />
